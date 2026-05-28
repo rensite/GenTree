@@ -6,6 +6,7 @@ import { autoLayout } from '../canvas/layout';
 import { deleteBlob, deleteBlobs, newBlobKey, putBlob } from '../db/media';
 import { generateThumbnail } from '../lib/thumbnail';
 import { makeDemoTree } from '../welcome/demoTree';
+import { generateDemoPortrait } from '../welcome/portrait';
 
 const uid = (prefix: string) =>
   `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -112,6 +113,25 @@ const newTree = (): Tree => {
 
 const touch = (tree: Tree): Tree => ({ ...tree, updatedAt: new Date().toISOString() });
 
+async function seedDemoPortraits(
+  get: () => State & Actions
+): Promise<void> {
+  const initial = get();
+  if (!initial.tree) return;
+  const personas = Object.values(initial.tree.personas);
+  for (const p of personas) {
+    if (p.avatarId) continue;
+    try {
+      const blob = await generateDemoPortrait(p);
+      if (!blob) continue;
+      const file = new File([blob], `${p.id}.jpg`, { type: 'image/jpeg' });
+      await get().addMediaAsset(p.id, file);
+    } catch (err) {
+      console.warn('portrait seed failed for', p.id, err);
+    }
+  }
+}
+
 export const useTreeStore = create<State & Actions>()((set, get) => ({
   tree: null,
   isDemoMode: false,
@@ -155,6 +175,9 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
       panelPersonaId: null,
       panelEdgeId: null,
     });
+    await seedDemoPortraits(get);
+    // Restore demo flag (addMediaAsset toggles it off).
+    set({ isDemoMode: true });
   },
 
   setSelected: (id) => set({ selectedPersonaId: id }),
