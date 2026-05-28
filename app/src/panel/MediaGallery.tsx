@@ -130,8 +130,7 @@ function MediaTile({
   return (
     <div
       onClick={onOpen}
-      onDoubleClick={canBeAvatar ? (e) => { e.stopPropagation(); onSetAvatar(); } : undefined}
-      title={canBeAvatar ? (isAvatar ? 'Двойной клик — снять аватар' : 'Двойной клик — сделать аватаром') : asset.fileName}
+      title={asset.fileName}
       className={`relative aspect-square rounded-lg overflow-hidden border group cursor-pointer ${
         isAvatar ? 'border-accent ring-2 ring-accent-soft' : 'border-line'
       }`}
@@ -154,8 +153,23 @@ function MediaTile({
       {asset.kind === 'audio' && (
         <span className="absolute bottom-1 right-1 bg-black/50 text-white text-[9px] px-1 rounded">audio</span>
       )}
+      {canBeAvatar && (
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onSetAvatar(); }}
+          title={isAvatar ? 'Снять как аватар' : 'Сделать аватаром'}
+          className={`absolute top-1 left-1 text-[11px] leading-none rounded-full w-6 h-6 flex items-center justify-center transition ${
+            isAvatar
+              ? 'bg-accent text-white opacity-100'
+              : 'bg-white/90 text-ink opacity-0 group-hover:opacity-100 hover:bg-accent hover:text-white'
+          }`}
+          aria-label={isAvatar ? 'Снять как аватар' : 'Сделать аватаром'}
+        >
+          ★
+        </button>
+      )}
       {isAvatar && (
-        <span className="absolute top-1 left-1 bg-accent text-white text-[9px] px-1 rounded">
+        <span className="absolute bottom-1 left-1 bg-accent text-white text-[9px] px-1 rounded pointer-events-none">
           аватар
         </span>
       )}
