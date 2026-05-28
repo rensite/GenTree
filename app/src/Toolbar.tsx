@@ -1,6 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { useTreeStore } from './store/treeStore';
 import { exportGentree, importGentree } from './export/gentree';
+import { mapGedcomToTree, type ImportReport } from './import/gedcom-mapper';
+import { ImportReportModal } from './modals/ImportReportModal';
+import type { Tree } from './types';
 
 export function Toolbar() {
   const tree = useTreeStore((s) => s.tree);
@@ -17,9 +20,13 @@ export function Toolbar() {
   const filters = useTreeStore((s) => s.filters);
   const setFilters = useTreeStore((s) => s.setFilters);
   const replaceTree = useTreeStore((s) => s.replaceTree);
+  const runAutoLayoutAction = useTreeStore((s) => s.runAutoLayout);
 
   const importInputRef = useRef<HTMLInputElement>(null);
   const [openMenu, setOpenMenu] = useState<'filters' | 'export' | null>(null);
+  const [pendingImport, setPendingImport] = useState<{ tree: Tree; report: ImportReport } | null>(
+    null
+  );
 
   const allTags = useMemo(() => {
     if (!tree) return [] as string[];
@@ -68,12 +75,26 @@ export function Toolbar() {
   const onImportFiles = async (files: FileList | null) => {
     if (!files?.length) return;
     const file = files[0];
+    const lower = file.name.toLowerCase();
     try {
-      const imported = await importGentree(file);
-      await replaceTree(imported);
+      if (lower.endsWith('.ged') || file.type === 'text/x-gedcom') {
+        const text = await file.text();
+        const result = mapGedcomToTree(text);
+        setPendingImport(result);
+      } else {
+        const imported = await importGentree(file);
+        await replaceTree(imported);
+      }
     } catch (err) {
       alert(`Не удалось импортировать: ${(err as Error).message}`);
     }
+  };
+
+  const confirmGedcomImport = async () => {
+    if (!pendingImport) return;
+    await replaceTree(pendingImport.tree);
+    runAutoLayoutAction();
+    setPendingImport(null);
   };
 
   const onStartFresh = async () => {
@@ -194,13 +215,21 @@ export function Toolbar() {
       <input
         ref={importInputRef}
         type="file"
-        accept=".gentree,.zip"
+        accept=".gentree,.zip,.ged"
         className="hidden"
         onChange={(e) => {
           void onImportFiles(e.target.files);
           e.target.value = '';
         }}
       />
+
+      {pendingImport && (
+        <ImportReportModal
+          report={pendingImport.report}
+          onConfirm={confirmGedcomImport}
+          onCancel={() => setPendingImport(null)}
+        />
+      )}
 
       <Btn onClick={onStartFresh}>Новое</Btn>
       <Btn onClick={onReset}>К демо</Btn>
