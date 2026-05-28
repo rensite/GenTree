@@ -27,12 +27,18 @@ export function Toolbar() {
   const redo = useTreeStore((s) => s.redo);
   const canUndo = useTreeStore((s) => s.past.length > 0);
   const canRedo = useTreeStore((s) => s.future.length > 0);
+  const treeList = useTreeStore((s) => s.treeList);
+  const switchTree = useTreeStore((s) => s.switchTree);
+  const renameTree = useTreeStore((s) => s.renameTree);
+  const deleteTree = useTreeStore((s) => s.deleteTree);
   const panelOpen = useTreeStore(
     (s) => Boolean(s.panelPersonaId) || Boolean(s.panelEdgeId)
   );
 
   const importInputRef = useRef<HTMLInputElement>(null);
-  const [openMenu, setOpenMenu] = useState<'filters' | 'export' | null>(null);
+  const [openMenu, setOpenMenu] = useState<'filters' | 'export' | 'trees' | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
   const [pendingImport, setPendingImport] = useState<{ tree: Tree; report: ImportReport } | null>(
     null
   );
@@ -106,15 +112,13 @@ export function Toolbar() {
   };
 
   const onStartFresh = async () => {
-    if (confirm('Создать пустое древо? Текущее будет заменено.')) {
-      await startFresh();
-    }
+    // Adds a new empty tree to the library and switches to it.
+    await startFresh();
   };
 
   const onReset = async () => {
-    if (confirm('Сбросить и загрузить демо Романовых? Все изменения будут удалены.')) {
-      await resetToDemo();
-    }
+    // Switches to the demo tree (creates it on first call).
+    await resetToDemo();
   };
 
   const activeFilters =
@@ -135,6 +139,119 @@ export function Toolbar() {
           Демо-режим
         </div>
       )}
+
+      <div className="relative">
+        <Btn
+          onClick={() => setOpenMenu(openMenu === 'trees' ? null : 'trees')}
+          title="Древа в библиотеке"
+        >
+          🌳 {tree?.name ?? 'Древо'}{treeList.length > 1 && ` · ${treeList.length}`} ▾
+        </Btn>
+        {openMenu === 'trees' && (
+          <div className="absolute left-0 mt-1 w-80 bg-white border border-line rounded-card shadow-soft p-1 z-20 text-sm max-h-[60vh] overflow-y-auto">
+            {treeList.length === 0 ? (
+              <div className="text-muted text-xs px-3 py-2">Пусто</div>
+            ) : (
+              treeList.map((entry) => {
+                const isActive = entry.id === tree?.id;
+                const isRenaming = renamingId === entry.id;
+                return (
+                  <div
+                    key={entry.id}
+                    className={`flex items-center gap-1 px-2 py-1.5 rounded ${
+                      isActive ? 'bg-accent-soft' : 'hover:bg-bg'
+                    }`}
+                  >
+                    {isRenaming ? (
+                      <input
+                        autoFocus
+                        value={renameDraft}
+                        onChange={(e) => setRenameDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            void renameTree(entry.id, renameDraft);
+                            setRenamingId(null);
+                          } else if (e.key === 'Escape') {
+                            setRenamingId(null);
+                          }
+                        }}
+                        onBlur={() => {
+                          void renameTree(entry.id, renameDraft);
+                          setRenamingId(null);
+                        }}
+                        className="flex-1 border border-accent rounded px-1.5 py-0.5 text-sm"
+                      />
+                    ) : (
+                      <button
+                        onClick={() => {
+                          if (!isActive) void switchTree(entry.id);
+                          setOpenMenu(null);
+                        }}
+                        className="flex-1 text-left min-w-0"
+                      >
+                        <div className={`truncate ${isActive ? 'font-semibold text-accent' : ''}`}>
+                          {entry.name}
+                        </div>
+                        <div className="text-[11px] text-muted">
+                          {entry.personaCount} персон ·{' '}
+                          {new Date(entry.updatedAt).toLocaleDateString()}
+                        </div>
+                      </button>
+                    )}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setRenamingId(entry.id);
+                        setRenameDraft(entry.name);
+                      }}
+                      title="Переименовать"
+                      className="text-muted hover:text-ink text-xs px-1"
+                    >
+                      ✎
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (
+                          confirm(
+                            `Удалить древо «${entry.name}»? Это удалит ${entry.personaCount} персон и все вложенные медиа. Действие не отменяется.`
+                          )
+                        ) {
+                          void deleteTree(entry.id);
+                        }
+                      }}
+                      title="Удалить древо"
+                      className="text-danger hover:opacity-80 text-xs px-1"
+                    >
+                      🗑
+                    </button>
+                  </div>
+                );
+              })
+            )}
+            <div className="border-t border-line mt-1 pt-1 flex gap-1">
+              <button
+                onClick={() => {
+                  void onStartFresh();
+                  setOpenMenu(null);
+                }}
+                className="flex-1 text-left px-3 py-1.5 hover:bg-bg rounded text-xs"
+              >
+                + Новое пустое
+              </button>
+              <button
+                onClick={() => {
+                  void onReset();
+                  setOpenMenu(null);
+                }}
+                className="flex-1 text-left px-3 py-1.5 hover:bg-bg rounded text-xs"
+              >
+                + Демо Романовых
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
 
       <button
         onClick={() => setSearchOpen(true)}
@@ -249,9 +366,6 @@ export function Toolbar() {
           onCancel={() => setPendingImport(null)}
         />
       )}
-
-      <Btn onClick={onStartFresh}>Новое</Btn>
-      <Btn onClick={onReset}>К демо</Btn>
     </div>
   );
 }

@@ -3,9 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // Stub Dexie modules — the store imports them but history tests don't exercise
 // persistence at all. We mock before importing the store.
 vi.mock('../db/dexie', () => ({
-  clearTree: vi.fn(async () => {}),
-  loadTree: vi.fn(async () => null),
+  deleteTreeById: vi.fn(async () => {}),
+  getActiveTreeId: vi.fn(() => null),
+  listTrees: vi.fn(async () => []),
+  loadTreeById: vi.fn(async () => null),
   saveTree: vi.fn(async () => {}),
+  setActiveTreeId: vi.fn(() => {}),
 }));
 vi.mock('../db/media', () => ({
   deleteBlob: vi.fn(async () => {}),
@@ -51,6 +54,7 @@ beforeEach(() => {
     loaded: true,
     past: [],
     future: [],
+    treeList: [],
   });
 });
 

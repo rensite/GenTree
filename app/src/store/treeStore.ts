@@ -1,7 +1,14 @@
 import { create } from 'zustand';
 import type { MediaAsset, Persona, Relationship, RelationshipType, Story, Tree } from '../types';
 import { SCHEMA_VERSION } from '../types';
-import { clearTree, loadTree, saveTree } from '../db/dexie';
+import {
+  deleteTreeById,
+  getActiveTreeId,
+  listTrees,
+  loadTreeById,
+  saveTree,
+  setActiveTreeId,
+} from '../db/dexie';
 import { autoLayout } from '../canvas/layout';
 import { deleteBlob, deleteBlobs, newBlobKey, putBlob } from '../db/media';
 import { generateThumbnail } from '../lib/thumbnail';
@@ -15,6 +22,13 @@ export type Filters = {
   tag: string | null;
   livingOnly: boolean;
   withMediaOnly: boolean;
+};
+
+export type TreeListEntry = {
+  id: string;
+  name: string;
+  updatedAt: string;
+  personaCount: number;
 };
 
 type State = {
@@ -34,6 +48,8 @@ type State = {
   past: Tree[];
   /** Tree snapshots to redo, most recent undone first. Cleared on any new mutation. */
   future: Tree[];
+  /** Lightweight summary of every tree in the library, sorted by updatedAt desc. */
+  treeList: TreeListEntry[];
 };
 
 const HISTORY_LIMIT = 50;
@@ -89,6 +105,12 @@ type Actions = {
   undo: () => void;
   redo: () => void;
 
+  /** Multi-tree library actions. */
+  refreshTreeList: () => Promise<void>;
+  switchTree: (id: string) => Promise<void>;
+  renameTree: (id: string, name: string) => Promise<void>;
+  deleteTree: (id: string) => Promise<void>;
+
   setSearchOpen: (open: boolean) => void;
   setFilters: (patch: Partial<Filters>) => void;
   focusPersona: (id: string) => void;
@@ -103,11 +125,21 @@ const scheduleSave = (get: () => State & Actions) => {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     const s = get();
-    if (s.tree && !s.isDemoMode) {
-      void saveTree(s.tree);
+    if (s.tree) {
+      void saveTree(s.tree).then(() => {
+        // Keep the tree list summary fresh so name / personaCount stay in sync.
+        void get().refreshTreeList();
+      });
     }
   }, 400);
 };
+
+const toEntry = (t: Tree): TreeListEntry => ({
+  id: t.id,
+  name: t.name,
+  updatedAt: t.updatedAt,
+  personaCount: Object.keys(t.personas).length,
+});
 
 const newTree = (): Tree => {
   const ts = new Date().toISOString();
@@ -194,19 +226,41 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   focusPersonaId: null,
   past: [],
   future: [],
+  treeList: [],
 
   init: async () => {
-    const stored = await loadTree();
-    if (stored) {
-      set({ tree: stored, isDemoMode: false, loaded: true });
-    } else {
-      set({ tree: makeDemoTree(), isDemoMode: true, loaded: true });
+    const all = await listTrees();
+    if (all.length === 0) {
+      // First-time launch — seed the library with the demo tree.
+      const demo = makeDemoTree();
+      await saveTree(demo);
+      setActiveTreeId(demo.id);
+      set({
+        tree: demo,
+        isDemoMode: true,
+        loaded: true,
+        treeList: [toEntry(demo)],
+      });
+      await seedDemoPortraits(get);
+      set({ isDemoMode: true });
+      await get().refreshTreeList();
+      return;
     }
+    const wantedId = getActiveTreeId();
+    const chosen = (wantedId && all.find((t) => t.id === wantedId)) || all[0];
+    setActiveTreeId(chosen.id);
+    set({
+      tree: chosen,
+      isDemoMode: false,
+      loaded: true,
+      treeList: all.map(toEntry),
+    });
   },
 
   startFresh: async () => {
-    await clearTree();
     const t = newTree();
+    await saveTree(t);
+    setActiveTreeId(t.id);
     set({
       tree: t,
       isDemoMode: false,
@@ -216,13 +270,31 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
       past: [],
       future: [],
     });
-    await saveTree(t);
+    await get().refreshTreeList();
   },
 
   resetToDemo: async () => {
-    await clearTree();
+    // If a demo tree already exists in the library, just switch to it.
+    const existing = (await listTrees()).find((t) => t.id === 'tree-demo');
+    if (existing) {
+      setActiveTreeId(existing.id);
+      set({
+        tree: existing,
+        isDemoMode: false,
+        selectedPersonaId: null,
+        panelPersonaId: null,
+        panelEdgeId: null,
+        past: [],
+        future: [],
+      });
+      await get().refreshTreeList();
+      return;
+    }
+    const demo = makeDemoTree();
+    await saveTree(demo);
+    setActiveTreeId(demo.id);
     set({
-      tree: makeDemoTree(),
+      tree: demo,
       isDemoMode: true,
       selectedPersonaId: null,
       panelPersonaId: null,
@@ -231,8 +303,8 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
       future: [],
     });
     await seedDemoPortraits(get);
-    // Restore demo flag (addMediaAsset toggles it off).
     set({ isDemoMode: true });
+    await get().refreshTreeList();
   },
 
   setSelected: (id) => set({ selectedPersonaId: id }),
@@ -659,8 +731,18 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   },
 
   replaceTree: async (tree) => {
+    // Treat as "add a new tree to the library and switch to it". If the
+    // incoming id collides with an existing tree, give it a fresh id so the
+    // existing tree isn't silently overwritten.
+    const existingIds = new Set((await listTrees()).map((t) => t.id));
+    let next = tree;
+    if (existingIds.has(tree.id)) {
+      next = { ...tree, id: uid('tree') };
+    }
+    await saveTree(next);
+    setActiveTreeId(next.id);
     set({
-      tree,
+      tree: next,
       isDemoMode: false,
       selectedPersonaId: null,
       panelPersonaId: null,
@@ -668,7 +750,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
       past: [],
       future: [],
     });
-    await saveTree(tree);
+    await get().refreshTreeList();
   },
 
   pushHistory: () => snapshotHistory(get, set),
@@ -697,6 +779,80 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
       isDemoMode: false,
     });
     scheduleSave(get);
+  },
+
+  refreshTreeList: async () => {
+    const all = await listTrees();
+    set({ treeList: all.map(toEntry) });
+  },
+
+  switchTree: async (id) => {
+    if (get().tree?.id === id) return;
+    const t = await loadTreeById(id);
+    if (!t) return;
+    // Flush any pending save for the outgoing tree first.
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      const outgoing = get().tree;
+      if (outgoing) await saveTree(outgoing);
+    }
+    setActiveTreeId(id);
+    set({
+      tree: t,
+      isDemoMode: false,
+      selectedPersonaId: null,
+      panelPersonaId: null,
+      panelEdgeId: null,
+      past: [],
+      future: [],
+      fitViewSignal: get().fitViewSignal + 1,
+    });
+    await get().refreshTreeList();
+  },
+
+  renameTree: async (id, name) => {
+    const trimmed = name.trim() || 'Без названия';
+    const current = get().tree;
+    if (current?.id === id) {
+      // Active tree — go through the store so undo etc. behave correctly.
+      snapshotHistory(get, set);
+      set({
+        tree: touch({ ...current, name: trimmed }),
+      });
+      scheduleSave(get);
+      return;
+    }
+    const t = await loadTreeById(id);
+    if (!t) return;
+    const updated: Tree = { ...t, name: trimmed, updatedAt: new Date().toISOString() };
+    await saveTree(updated);
+    await get().refreshTreeList();
+  },
+
+  deleteTree: async (id) => {
+    const t = await loadTreeById(id);
+    if (!t) return;
+    // Collect blob keys to purge so deleting a tree frees its media storage.
+    const blobKeys: string[] = [];
+    for (const asset of Object.values(t.media)) {
+      blobKeys.push(asset.blobKey);
+      if (asset.thumbnailBlobKey) blobKeys.push(asset.thumbnailBlobKey);
+    }
+    await deleteTreeById(id);
+    if (blobKeys.length) void deleteBlobs(blobKeys);
+
+    const wasActive = get().tree?.id === id;
+    await get().refreshTreeList();
+    if (wasActive) {
+      const remaining = get().treeList;
+      if (remaining.length > 0) {
+        await get().switchTree(remaining[0].id);
+      } else {
+        // No trees left — start a fresh empty one so the canvas stays usable.
+        await get().startFresh();
+      }
+    }
   },
 
   setSearchOpen: (open) => set({ searchOpen: open }),
