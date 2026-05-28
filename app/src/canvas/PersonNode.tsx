@@ -3,7 +3,7 @@ import { memo } from 'react';
 import { formatYears, initials } from '../lib/date';
 import { useMediaBlob } from '../lib/useMediaBlob';
 import { useTreeStore } from '../store/treeStore';
-import type { Persona } from '../types';
+import type { MediaAsset, Persona } from '../types';
 
 export type PersonRfNode = Node<{ persona: Persona }, 'person'>;
 
@@ -17,6 +17,16 @@ function PersonNodeImpl({ data, selected }: NodeProps<PersonRfNode>) {
   const avatarUrl = useMediaBlob(
     avatarAsset?.thumbnailBlobKey ?? avatarAsset?.blobKey
   );
+  const mediaCounts = useTreeStore((s) => {
+    if (!s.tree) return { image: 0, video: 0, audio: 0, doc: 0 };
+    const counts = { image: 0, video: 0, audio: 0, doc: 0 };
+    for (const id of p.mediaIds) {
+      const a: MediaAsset | undefined = s.tree.media[id];
+      if (a && a.kind in counts) counts[a.kind] += 1;
+    }
+    return counts;
+  });
+  const storyCount = p.storyIds.length;
 
   return (
     <div
@@ -44,13 +54,14 @@ function PersonNodeImpl({ data, selected }: NodeProps<PersonRfNode>) {
             {initials(p.firstName, p.lastName)}
           </div>
         )}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="font-semibold text-sm leading-tight truncate">
             {p.firstName} {p.lastName ?? ''}
           </div>
           <div className="text-muted text-xs mt-0.5">{formatYears(p)}</div>
           {place && <div className="text-muted text-xs truncate">{place}</div>}
         </div>
+        <MediaBadges counts={mediaCounts} storyCount={storyCount} />
       </div>
 
       {tags.length > 0 && (
@@ -67,3 +78,33 @@ function PersonNodeImpl({ data, selected }: NodeProps<PersonRfNode>) {
 }
 
 export const PersonNode = memo(PersonNodeImpl);
+
+function MediaBadges({
+  counts,
+  storyCount,
+}: {
+  counts: { image: number; video: number; audio: number; doc: number };
+  storyCount: number;
+}) {
+  const items: Array<{ icon: string; n: number; title: string }> = [];
+  if (counts.image) items.push({ icon: '📷', n: counts.image, title: 'фотографии' });
+  if (counts.video) items.push({ icon: '🎬', n: counts.video, title: 'видео' });
+  if (counts.audio) items.push({ icon: '🎙', n: counts.audio, title: 'аудио' });
+  if (counts.doc) items.push({ icon: '📄', n: counts.doc, title: 'документы' });
+  if (storyCount) items.push({ icon: '📖', n: storyCount, title: 'истории' });
+  if (items.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-0.5 shrink-0 self-start">
+      {items.map((it) => (
+        <span
+          key={it.title}
+          title={`${it.title}: ${it.n}`}
+          className="text-[10px] leading-none bg-bg border border-line rounded px-1 py-0.5 flex items-center gap-0.5 text-muted"
+        >
+          <span>{it.icon}</span>
+          <span className="font-semibold text-ink">{it.n}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
