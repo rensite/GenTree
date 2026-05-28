@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Background,
   Controls,
@@ -34,6 +34,7 @@ function CanvasInner() {
   const openEdgePanel = useTreeStore((s) => s.openEdgePanel);
   const setEditingEdge = useTreeStore((s) => s.setEditingEdge);
   const { fitView } = useReactFlow();
+  const didInitialFit = useRef(false);
 
   useEffect(() => {
     if (fitViewSignal > 0) {
@@ -41,6 +42,14 @@ function CanvasInner() {
       return () => clearTimeout(t);
     }
   }, [fitViewSignal, fitView]);
+
+  useEffect(() => {
+    if (didInitialFit.current) return;
+    if (!tree || Object.keys(tree.personas).length === 0) return;
+    didInitialFit.current = true;
+    const t = setTimeout(() => fitView({ duration: 0, padding: 0.2 }), 50);
+    return () => clearTimeout(t);
+  }, [tree, fitView]);
   const movePersona = useTreeStore((s) => s.movePersona);
   const deletePersona = useTreeStore((s) => s.deletePersona);
   const addRelationship = useTreeStore((s) => s.addRelationship);
@@ -71,13 +80,21 @@ function CanvasInner() {
 
   const edges: Edge[] = useMemo(() => {
     if (!tree) return [];
-    return Object.values(tree.relationships).map<Edge>((r: Relationship) => ({
-      id: r.id,
-      type: 'rel',
-      source: r.fromPersonaId,
-      target: r.toPersonaId,
-      data: { relationship: r },
-    }));
+    return Object.values(tree.relationships).map<Edge>((r: Relationship) => {
+      const lateral =
+        r.type === 'partner' || r.type === 'custom' || r.type === 'sibling';
+      const sourceHandle = lateral ? 'right' : 'bottom';
+      const targetHandle = lateral ? 'left' : 'top';
+      return {
+        id: r.id,
+        type: 'rel',
+        source: r.fromPersonaId,
+        target: r.toPersonaId,
+        sourceHandle,
+        targetHandle,
+        data: { relationship: r },
+      };
+    });
   }, [tree]);
 
   const onNodesChange = useCallback(

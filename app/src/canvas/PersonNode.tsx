@@ -24,10 +24,10 @@ function PersonNodeImpl({ data, selected }: NodeProps<PersonRfNode>) {
         selected ? 'border-accent ring-2 ring-accent-soft' : 'border-line'
       }`}
     >
-      <Handle type="target" position={Position.Top} />
-      <Handle type="source" position={Position.Bottom} />
-      <Handle type="source" position={Position.Left} id="left" />
-      <Handle type="target" position={Position.Right} id="right" />
+      <Handle type="target" position={Position.Top} id="top" />
+      <Handle type="source" position={Position.Bottom} id="bottom" />
+      <Handle type="target" position={Position.Left} id="left" />
+      <Handle type="source" position={Position.Right} id="right" />
 
       <div className="flex items-center gap-2.5 px-3 py-2.5">
         {avatarUrl ? (
