@@ -1,5 +1,5 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { formatYears, initials } from '../lib/date';
 import { useMediaBlob } from '../lib/useMediaBlob';
 import { useTreeStore } from '../store/treeStore';
@@ -17,15 +17,16 @@ function PersonNodeImpl({ data, selected }: NodeProps<PersonRfNode>) {
   const avatarUrl = useMediaBlob(
     avatarAsset?.thumbnailBlobKey ?? avatarAsset?.blobKey
   );
-  const mediaCounts = useTreeStore((s) => {
-    if (!s.tree) return { image: 0, video: 0, audio: 0, doc: 0 };
+  const mediaMap = useTreeStore((s) => s.tree?.media);
+  const mediaCounts = useMemo(() => {
     const counts = { image: 0, video: 0, audio: 0, doc: 0 };
+    if (!mediaMap) return counts;
     for (const id of p.mediaIds) {
-      const a: MediaAsset | undefined = s.tree.media[id];
+      const a: MediaAsset | undefined = mediaMap[id];
       if (a && a.kind in counts) counts[a.kind] += 1;
     }
     return counts;
-  });
+  }, [mediaMap, p.mediaIds]);
   const storyCount = p.storyIds.length;
 
   return (
