@@ -1,0 +1,386 @@
+import { create } from 'zustand';
+import type { MediaAsset, Persona, Relationship, RelationshipType, Tree } from '../types';
+import { SCHEMA_VERSION } from '../types';
+import { clearTree, loadTree, saveTree } from '../db/dexie';
+import { deleteBlob, deleteBlobs, newBlobKey, putBlob } from '../db/media';
+import { generateThumbnail } from '../lib/thumbnail';
+import { makeDemoTree } from '../welcome/demoTree';
+
+const uid = (prefix: string) =>
+  `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+
+type State = {
+  tree: Tree | null;
+  isDemoMode: boolean;
+  selectedPersonaId: string | null;
+  panelPersonaId: string | null;
+  loaded: boolean;
+};
+
+type Actions = {
+  init: () => Promise<void>;
+  startFresh: () => Promise<void>;
+  resetToDemo: () => Promise<void>;
+
+  setSelected: (id: string | null) => void;
+  openPanel: (id: string | null) => void;
+
+  addPersona: (p?: Partial<Persona>) => string;
+  updatePersona: (id: string, patch: Partial<Persona>) => void;
+  deletePersona: (id: string) => void;
+  movePersona: (id: string, position: { x: number; y: number }) => void;
+
+  addRelationship: (
+    from: string,
+    to: string,
+    type: RelationshipType,
+    extra?: Partial<Relationship>
+  ) => string;
+  deleteRelationship: (id: string) => void;
+
+  addMediaAsset: (
+    personaId: string,
+    file: File,
+    extra?: Partial<MediaAsset>
+  ) => Promise<string>;
+  removeMediaAsset: (assetId: string) => Promise<void>;
+  setAvatar: (personaId: string, assetId: string | null) => void;
+
+  setViewport: (v: { x: number; y: number; zoom: number }) => void;
+
+  exportJson: () => string;
+};
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+const scheduleSave = (get: () => State & Actions) => {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const s = get();
+    if (s.tree && !s.isDemoMode) {
+      void saveTree(s.tree);
+    }
+  }, 400);
+};
+
+const newTree = (): Tree => {
+  const ts = new Date().toISOString();
+  return {
+    id: uid('tree'),
+    name: 'Моё древо',
+    personas: {},
+    relationships: {},
+    media: {},
+    stories: {},
+    canvas: { viewport: { x: 0, y: 0, zoom: 1 } },
+    schemaVersion: SCHEMA_VERSION,
+    createdAt: ts,
+    updatedAt: ts,
+  };
+};
+
+const touch = (tree: Tree): Tree => ({ ...tree, updatedAt: new Date().toISOString() });
+
+export const useTreeStore = create<State & Actions>((set, get) => ({
+  tree: null,
+  isDemoMode: false,
+  selectedPersonaId: null,
+  panelPersonaId: null,
+  loaded: false,
+
+  init: async () => {
+    const stored = await loadTree();
+    if (stored) {
+      set({ tree: stored, isDemoMode: false, loaded: true });
+    } else {
+      set({ tree: makeDemoTree(), isDemoMode: true, loaded: true });
+    }
+  },
+
+  startFresh: async () => {
+    await clearTree();
+    const t = newTree();
+    set({ tree: t, isDemoMode: false, selectedPersonaId: null, panelPersonaId: null });
+    await saveTree(t);
+  },
+
+  resetToDemo: async () => {
+    await clearTree();
+    set({
+      tree: makeDemoTree(),
+      isDemoMode: true,
+      selectedPersonaId: null,
+      panelPersonaId: null,
+    });
+  },
+
+  setSelected: (id) => set({ selectedPersonaId: id }),
+  openPanel: (id) => set({ panelPersonaId: id }),
+
+  addPersona: (p) => {
+    const id = uid('p');
+    const ts = new Date().toISOString();
+    const persona: Persona = {
+      id,
+      firstName: p?.firstName ?? 'Новый',
+      lastName: p?.lastName,
+      gender: p?.gender ?? 'unknown',
+      mediaIds: [],
+      storyIds: [],
+      position: p?.position ?? { x: 0, y: 0 },
+      tags: p?.tags,
+      bio: p?.bio,
+      birthDate: p?.birthDate,
+      deathDate: p?.deathDate,
+      birthPlace: p?.birthPlace,
+      deathPlace: p?.deathPlace,
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    set((s) => {
+      if (!s.tree) return s;
+      return {
+        tree: touch({
+          ...s.tree,
+          personas: { ...s.tree.personas, [id]: persona },
+        }),
+        isDemoMode: false,
+      };
+    });
+    scheduleSave(get);
+    return id;
+  },
+
+  updatePersona: (id, patch) => {
+    set((s) => {
+      if (!s.tree || !s.tree.personas[id]) return s;
+      const updated: Persona = {
+        ...s.tree.personas[id],
+        ...patch,
+        updatedAt: new Date().toISOString(),
+      };
+      return {
+        tree: touch({
+          ...s.tree,
+          personas: { ...s.tree.personas, [id]: updated },
+        }),
+        isDemoMode: false,
+      };
+    });
+    scheduleSave(get);
+  },
+
+  deletePersona: (id) => {
+    const orphanBlobs: string[] = [];
+    set((s) => {
+      if (!s.tree) return s;
+      const persona = s.tree.personas[id];
+      const { [id]: _gone, ...rest } = s.tree.personas;
+      const filteredRels: Record<string, Relationship> = {};
+      for (const [rid, r] of Object.entries(s.tree.relationships)) {
+        if (r.fromPersonaId !== id && r.toPersonaId !== id) filteredRels[rid] = r;
+      }
+      const media = { ...s.tree.media };
+      if (persona) {
+        for (const mid of persona.mediaIds) {
+          const asset = media[mid];
+          if (!asset) continue;
+          const remaining = asset.personaIds.filter((pid) => pid !== id);
+          if (remaining.length === 0) {
+            orphanBlobs.push(asset.blobKey);
+            if (asset.thumbnailBlobKey) orphanBlobs.push(asset.thumbnailBlobKey);
+            delete media[mid];
+          } else {
+            media[mid] = { ...asset, personaIds: remaining };
+          }
+        }
+      }
+      return {
+        tree: touch({
+          ...s.tree,
+          personas: rest,
+          relationships: filteredRels,
+          media,
+        }),
+        isDemoMode: false,
+        selectedPersonaId: s.selectedPersonaId === id ? null : s.selectedPersonaId,
+        panelPersonaId: s.panelPersonaId === id ? null : s.panelPersonaId,
+      };
+    });
+    if (orphanBlobs.length) void deleteBlobs(orphanBlobs);
+    scheduleSave(get);
+  },
+
+  movePersona: (id, position) => {
+    set((s) => {
+      if (!s.tree || !s.tree.personas[id]) return s;
+      const updated: Persona = { ...s.tree.personas[id], position };
+      return {
+        tree: { ...s.tree, personas: { ...s.tree.personas, [id]: updated } },
+        isDemoMode: false,
+      };
+    });
+    scheduleSave(get);
+  },
+
+  addRelationship: (from, to, type, extra) => {
+    const id = uid('r');
+    const ts = new Date().toISOString();
+    const rel: Relationship = {
+      id,
+      type,
+      fromPersonaId: from,
+      toPersonaId: to,
+      createdAt: ts,
+      updatedAt: ts,
+      ...extra,
+    };
+    set((s) => {
+      if (!s.tree) return s;
+      return {
+        tree: touch({
+          ...s.tree,
+          relationships: { ...s.tree.relationships, [id]: rel },
+        }),
+        isDemoMode: false,
+      };
+    });
+    scheduleSave(get);
+    return id;
+  },
+
+  deleteRelationship: (id) => {
+    set((s) => {
+      if (!s.tree) return s;
+      const { [id]: _gone, ...rest } = s.tree.relationships;
+      return { tree: touch({ ...s.tree, relationships: rest }), isDemoMode: false };
+    });
+    scheduleSave(get);
+  },
+
+  addMediaAsset: async (personaId, file, extra) => {
+    const blobKey = newBlobKey();
+    await putBlob(blobKey, file);
+    const id = uid('m');
+    const ts = new Date().toISOString();
+    const kind: MediaAsset['kind'] = file.type.startsWith('image/')
+      ? 'image'
+      : file.type.startsWith('video/')
+        ? 'video'
+        : file.type.startsWith('audio/')
+          ? 'audio'
+          : 'document';
+
+    let thumbnailBlobKey: string | undefined;
+    if (kind === 'image' || kind === 'video') {
+      try {
+        const thumb = await generateThumbnail(file);
+        if (thumb) {
+          thumbnailBlobKey = newBlobKey();
+          await putBlob(thumbnailBlobKey, thumb);
+        }
+      } catch (err) {
+        console.warn('thumbnail generation failed', err);
+      }
+    }
+
+    const asset: MediaAsset = {
+      id,
+      kind,
+      fileName: file.name,
+      mimeType: file.type || 'application/octet-stream',
+      sizeBytes: file.size,
+      blobKey,
+      thumbnailBlobKey,
+      personaIds: [personaId],
+      createdAt: ts,
+      ...extra,
+    };
+    set((s) => {
+      if (!s.tree || !s.tree.personas[personaId]) return s;
+      const persona = s.tree.personas[personaId];
+      return {
+        tree: touch({
+          ...s.tree,
+          media: { ...s.tree.media, [id]: asset },
+          personas: {
+            ...s.tree.personas,
+            [personaId]: {
+              ...persona,
+              mediaIds: [...persona.mediaIds, id],
+              updatedAt: ts,
+            },
+          },
+        }),
+        isDemoMode: false,
+      };
+    });
+    scheduleSave(get);
+    return id;
+  },
+
+  removeMediaAsset: async (assetId) => {
+    const blobsToDelete: string[] = [];
+    set((s) => {
+      if (!s.tree) return s;
+      const asset = s.tree.media[assetId];
+      if (!asset) return s;
+      blobsToDelete.push(asset.blobKey);
+      if (asset.thumbnailBlobKey) blobsToDelete.push(asset.thumbnailBlobKey);
+      const { [assetId]: _gone, ...restMedia } = s.tree.media;
+      const personas = { ...s.tree.personas };
+      for (const pid of asset.personaIds) {
+        const p = personas[pid];
+        if (!p) continue;
+        personas[pid] = {
+          ...p,
+          mediaIds: p.mediaIds.filter((mid) => mid !== assetId),
+          avatarId: p.avatarId === assetId ? undefined : p.avatarId,
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      return {
+        tree: touch({ ...s.tree, media: restMedia, personas }),
+        isDemoMode: false,
+      };
+    });
+    if (blobsToDelete.length) {
+      await Promise.all(blobsToDelete.map((k) => deleteBlob(k)));
+    }
+    scheduleSave(get);
+  },
+
+  setAvatar: (personaId, assetId) => {
+    set((s) => {
+      if (!s.tree || !s.tree.personas[personaId]) return s;
+      const p = s.tree.personas[personaId];
+      return {
+        tree: touch({
+          ...s.tree,
+          personas: {
+            ...s.tree.personas,
+            [personaId]: {
+              ...p,
+              avatarId: assetId ?? undefined,
+              updatedAt: new Date().toISOString(),
+            },
+          },
+        }),
+        isDemoMode: false,
+      };
+    });
+    scheduleSave(get);
+  },
+
+  setViewport: (v) => {
+    set((s) => {
+      if (!s.tree) return s;
+      return { tree: { ...s.tree, canvas: { ...s.tree.canvas, viewport: v } } };
+    });
+    scheduleSave(get);
+  },
+
+  exportJson: () => {
+    const t = get().tree;
+    return t ? JSON.stringify(t, null, 2) : '';
+  },
+}));
