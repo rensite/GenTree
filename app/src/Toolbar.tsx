@@ -15,6 +15,8 @@ export function Toolbar() {
   const startFresh = useTreeStore((s) => s.startFresh);
   const resetToDemo = useTreeStore((s) => s.resetToDemo);
   const openPanel = useTreeStore((s) => s.openPanel);
+  const setSelected = useTreeStore((s) => s.setSelected);
+  const focusPersona = useTreeStore((s) => s.focusPersona);
   const runAutoLayout = useTreeStore((s) => s.runAutoLayout);
   const setSearchOpen = useTreeStore((s) => s.setSearchOpen);
   const filters = useTreeStore((s) => s.filters);
@@ -41,10 +43,9 @@ export function Toolbar() {
   }, [tree]);
 
   const onAdd = () => {
-    const id = addPersona({
-      firstName: 'Новая персона',
-      position: { x: 200 + Math.random() * 200, y: 200 + Math.random() * 200 },
-    });
+    const id = addPersona({ firstName: 'Новая персона' });
+    setSelected(id);
+    focusPersona(id);
     openPanel(id);
   };
 

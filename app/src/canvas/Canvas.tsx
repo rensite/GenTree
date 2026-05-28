@@ -31,9 +31,11 @@ function CanvasInner() {
   const tree = useTreeStore((s) => s.tree);
   const filters = useTreeStore((s) => s.filters);
   const fitViewSignal = useTreeStore((s) => s.fitViewSignal);
+  const focusPersonaSignal = useTreeStore((s) => s.focusPersonaSignal);
+  const focusPersonaId = useTreeStore((s) => s.focusPersonaId);
   const openEdgePanel = useTreeStore((s) => s.openEdgePanel);
   const setEditingEdge = useTreeStore((s) => s.setEditingEdge);
-  const { fitView } = useReactFlow();
+  const { fitView, setCenter } = useReactFlow();
   const didInitialFit = useRef(false);
 
   useEffect(() => {
@@ -42,6 +44,20 @@ function CanvasInner() {
       return () => clearTimeout(t);
     }
   }, [fitViewSignal, fitView]);
+
+  useEffect(() => {
+    if (focusPersonaSignal === 0 || !focusPersonaId || !tree) return;
+    const persona = tree.personas[focusPersonaId];
+    if (!persona) return;
+    const t = setTimeout(() => {
+      setCenter(persona.position.x + 110, persona.position.y + 55, {
+        zoom: 1,
+        duration: 500,
+      });
+    }, 50);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusPersonaSignal]);
 
   const onInit = useCallback(() => {
     if (didInitialFit.current) return;

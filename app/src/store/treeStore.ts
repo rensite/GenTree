@@ -28,6 +28,8 @@ type State = {
   searchOpen: boolean;
   filters: Filters;
   fitViewSignal: number;
+  focusPersonaSignal: number;
+  focusPersonaId: string | null;
 };
 
 type Actions = {
@@ -78,6 +80,7 @@ type Actions = {
 
   setSearchOpen: (open: boolean) => void;
   setFilters: (patch: Partial<Filters>) => void;
+  focusPersona: (id: string) => void;
 
   setViewport: (v: { x: number; y: number; zoom: number }) => void;
 
@@ -113,6 +116,25 @@ const newTree = (): Tree => {
 
 const touch = (tree: Tree): Tree => ({ ...tree, updatedAt: new Date().toISOString() });
 
+function computeNewPersonaPosition(
+  personas: Persona[]
+): { x: number; y: number } {
+  if (personas.length === 0) return { x: 0, y: 0 };
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of personas) {
+    if (p.position.x < minX) minX = p.position.x;
+    if (p.position.x > maxX) maxX = p.position.x;
+    if (p.position.y > maxY) maxY = p.position.y;
+  }
+  const centerX = (minX + maxX) / 2;
+  // Place below the lowest node with some horizontal jitter so consecutive
+  // adds don't stack on the exact same spot.
+  const jitter = (Math.random() - 0.5) * 200;
+  return { x: Math.round(centerX + jitter), y: Math.round(maxY + 200) };
+}
+
 async function seedDemoPortraits(
   get: () => State & Actions
 ): Promise<void> {
@@ -143,6 +165,8 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   searchOpen: false,
   filters: { tag: null, livingOnly: false, withMediaOnly: false },
   fitViewSignal: 0,
+  focusPersonaSignal: 0,
+  focusPersonaId: null,
 
   init: async () => {
     const stored = await loadTree();
@@ -190,6 +214,10 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   addPersona: (p) => {
     const id = uid('p');
     const ts = new Date().toISOString();
+    const existingTree = get().tree;
+    const position =
+      p?.position ??
+      computeNewPersonaPosition(existingTree ? Object.values(existingTree.personas) : []);
     const persona: Persona = {
       id,
       firstName: p?.firstName ?? 'Новый',
@@ -197,7 +225,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
       gender: p?.gender ?? 'unknown',
       mediaIds: [],
       storyIds: [],
-      position: p?.position ?? { x: 0, y: 0 },
+      position,
       tags: p?.tags,
       bio: p?.bio,
       birthDate: p?.birthDate,
@@ -600,6 +628,11 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
 
   setSearchOpen: (open) => set({ searchOpen: open }),
   setFilters: (patch) => set((s) => ({ filters: { ...s.filters, ...patch } })),
+  focusPersona: (id) =>
+    set((s) => ({
+      focusPersonaId: id,
+      focusPersonaSignal: s.focusPersonaSignal + 1,
+    })),
 
   setViewport: (v) => {
     set((s) => {
