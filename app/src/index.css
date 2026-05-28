@@ -17,3 +17,17 @@ body {
   border: 2px solid #fff;
 }
 .react-flow__handle:hover { background: #2b6cb0; }
+
+/* lightweight prose styling for rendered markdown */
+.prose-content p { margin: 0 0 .5em; }
+.prose-content p:last-child { margin-bottom: 0; }
+.prose-content h1, .prose-content h2, .prose-content h3 { font-weight: 600; margin: .8em 0 .3em; }
+.prose-content h1 { font-size: 1.1rem; }
+.prose-content h2 { font-size: 1.0rem; }
+.prose-content h3 { font-size: .95rem; }
+.prose-content strong { font-weight: 600; }
+.prose-content em { font-style: italic; }
+.prose-content a { color: #2b6cb0; text-decoration: underline; cursor: pointer; }
+.prose-content code { background: #f3eee5; padding: 1px 4px; border-radius: 3px; font-size: .85em; }
+.prose-content ul, .prose-content ol { margin: 0 0 .5em 1.2em; }
+.prose-content blockquote { border-left: 3px solid #e5e2dc; padding-left: .6em; color: #6b7280; }

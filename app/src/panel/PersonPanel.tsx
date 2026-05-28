@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useTreeStore } from '../store/treeStore';
 import type { PartialDate, Persona } from '../types';
 import { MediaGallery } from './MediaGallery';
+import { StoryList } from './StoryList';
+import { RelationsList } from './RelationsList';
 
 type Tab = 'profile' | 'media' | 'stories' | 'relations' | 'timeline';
 
@@ -89,8 +91,8 @@ export function PersonPanel() {
           if (confirm(`Удалить ${local.firstName}?`)) remove(local.id);
         }} />}
         {tab === 'media' && <MediaTab personaId={local.id} />}
-        {tab === 'stories' && <Stub text="Истории — Этап 3" />}
-        {tab === 'relations' && <Stub text="Связи — Этап 3" />}
+        {tab === 'stories' && <StoryList personaId={local.id} />}
+        {tab === 'relations' && <RelationsList personaId={local.id} />}
         {tab === 'timeline' && <Stub text="Хронология — Этап 4" />}
       </div>
 

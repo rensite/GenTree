@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { MediaAsset, Persona, Relationship, RelationshipType, Tree } from '../types';
+import type { MediaAsset, Persona, Relationship, RelationshipType, Story, Tree } from '../types';
 import { SCHEMA_VERSION } from '../types';
 import { clearTree, loadTree, saveTree } from '../db/dexie';
 import { deleteBlob, deleteBlobs, newBlobKey, putBlob } from '../db/media';
@@ -45,6 +45,18 @@ type Actions = {
   ) => Promise<string>;
   removeMediaAsset: (assetId: string) => Promise<void>;
   setAvatar: (personaId: string, assetId: string | null) => void;
+
+  addStory: (
+    personaIds: string[],
+    title: string,
+    body: string,
+    extra?: Partial<Story>
+  ) => string;
+  updateStory: (id: string, patch: Partial<Story>) => void;
+  deleteStory: (id: string) => void;
+  setStoryPersonas: (id: string, personaIds: string[]) => void;
+
+  updateRelationship: (id: string, patch: Partial<Relationship>) => void;
 
   setViewport: (v: { x: number; y: number; zoom: number }) => void;
 
@@ -364,6 +376,131 @@ export const useTreeStore = create<State & Actions>((set, get) => ({
               updatedAt: new Date().toISOString(),
             },
           },
+        }),
+        isDemoMode: false,
+      };
+    });
+    scheduleSave(get);
+  },
+
+  addStory: (personaIds, title, body, extra) => {
+    const id = uid('s');
+    const ts = new Date().toISOString();
+    const story: Story = {
+      id,
+      title,
+      body,
+      personaIds,
+      createdAt: ts,
+      updatedAt: ts,
+      ...extra,
+    };
+    set((s) => {
+      if (!s.tree) return s;
+      const personas = { ...s.tree.personas };
+      for (const pid of personaIds) {
+        const p = personas[pid];
+        if (!p) continue;
+        personas[pid] = {
+          ...p,
+          storyIds: p.storyIds.includes(id) ? p.storyIds : [...p.storyIds, id],
+        };
+      }
+      return {
+        tree: touch({ ...s.tree, stories: { ...s.tree.stories, [id]: story }, personas }),
+        isDemoMode: false,
+      };
+    });
+    scheduleSave(get);
+    return id;
+  },
+
+  updateStory: (id, patch) => {
+    set((s) => {
+      if (!s.tree || !s.tree.stories[id]) return s;
+      const updated: Story = {
+        ...s.tree.stories[id],
+        ...patch,
+        updatedAt: new Date().toISOString(),
+      };
+      return {
+        tree: touch({ ...s.tree, stories: { ...s.tree.stories, [id]: updated } }),
+        isDemoMode: false,
+      };
+    });
+    scheduleSave(get);
+  },
+
+  deleteStory: (id) => {
+    set((s) => {
+      if (!s.tree) return s;
+      const story = s.tree.stories[id];
+      const { [id]: _gone, ...restStories } = s.tree.stories;
+      const personas = { ...s.tree.personas };
+      if (story) {
+        for (const pid of story.personaIds) {
+          const p = personas[pid];
+          if (!p) continue;
+          personas[pid] = { ...p, storyIds: p.storyIds.filter((sid) => sid !== id) };
+        }
+      }
+      return {
+        tree: touch({ ...s.tree, stories: restStories, personas }),
+        isDemoMode: false,
+      };
+    });
+    scheduleSave(get);
+  },
+
+  setStoryPersonas: (id, personaIds) => {
+    set((s) => {
+      if (!s.tree || !s.tree.stories[id]) return s;
+      const prev = s.tree.stories[id];
+      const removed = prev.personaIds.filter((pid) => !personaIds.includes(pid));
+      const added = personaIds.filter((pid) => !prev.personaIds.includes(pid));
+      const personas = { ...s.tree.personas };
+      for (const pid of removed) {
+        const p = personas[pid];
+        if (!p) continue;
+        personas[pid] = { ...p, storyIds: p.storyIds.filter((sid) => sid !== id) };
+      }
+      for (const pid of added) {
+        const p = personas[pid];
+        if (!p) continue;
+        personas[pid] = {
+          ...p,
+          storyIds: p.storyIds.includes(id) ? p.storyIds : [...p.storyIds, id],
+        };
+      }
+      const updated: Story = {
+        ...prev,
+        personaIds,
+        updatedAt: new Date().toISOString(),
+      };
+      return {
+        tree: touch({
+          ...s.tree,
+          stories: { ...s.tree.stories, [id]: updated },
+          personas,
+        }),
+        isDemoMode: false,
+      };
+    });
+    scheduleSave(get);
+  },
+
+  updateRelationship: (id, patch) => {
+    set((s) => {
+      if (!s.tree || !s.tree.relationships[id]) return s;
+      const updated: Relationship = {
+        ...s.tree.relationships[id],
+        ...patch,
+        updatedAt: new Date().toISOString(),
+      };
+      return {
+        tree: touch({
+          ...s.tree,
+          relationships: { ...s.tree.relationships, [id]: updated },
         }),
         isDemoMode: false,
       };
