@@ -4,6 +4,7 @@ import type { PartialDate, Persona } from '../types';
 import { MediaGallery } from './MediaGallery';
 import { StoryList } from './StoryList';
 import { RelationsList } from './RelationsList';
+import { Timeline } from './Timeline';
 
 type Tab = 'profile' | 'media' | 'stories' | 'relations' | 'timeline';
 
@@ -93,7 +94,7 @@ export function PersonPanel() {
         {tab === 'media' && <MediaTab personaId={local.id} />}
         {tab === 'stories' && <StoryList personaId={local.id} />}
         {tab === 'relations' && <RelationsList personaId={local.id} />}
-        {tab === 'timeline' && <Stub text="Хронология — Этап 4" />}
+        {tab === 'timeline' && <Timeline personaId={local.id} />}
       </div>
 
       <style>{`.field-input{width:100%;padding:8px 10px;border:1px solid #e5e2dc;border-radius:8px;font:inherit;font-size:14px;background:#fafafa;}
@@ -224,14 +225,6 @@ function ProfileTab({
 
 function MediaTab({ personaId }: { personaId: string }) {
   return <MediaGallery personaId={personaId} />;
-}
-
-function Stub({ text }: { text: string }) {
-  return (
-    <div className="text-muted text-sm text-center py-10 border-2 border-dashed border-line rounded-card">
-      {text}
-    </div>
-  );
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {

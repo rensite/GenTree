@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { MediaAsset, Persona, Relationship, RelationshipType, Story, Tree } from '../types';
 import { SCHEMA_VERSION } from '../types';
 import { clearTree, loadTree, saveTree } from '../db/dexie';
+import { autoLayout } from '../canvas/layout';
 import { deleteBlob, deleteBlobs, newBlobKey, putBlob } from '../db/media';
 import { generateThumbnail } from '../lib/thumbnail';
 import { makeDemoTree } from '../welcome/demoTree';
@@ -9,12 +10,21 @@ import { makeDemoTree } from '../welcome/demoTree';
 const uid = (prefix: string) =>
   `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
+export type Filters = {
+  tag: string | null;
+  livingOnly: boolean;
+  withMediaOnly: boolean;
+};
+
 type State = {
   tree: Tree | null;
   isDemoMode: boolean;
   selectedPersonaId: string | null;
   panelPersonaId: string | null;
   loaded: boolean;
+  searchOpen: boolean;
+  filters: Filters;
+  fitViewSignal: number;
 };
 
 type Actions = {
@@ -58,6 +68,12 @@ type Actions = {
 
   updateRelationship: (id: string, patch: Partial<Relationship>) => void;
 
+  runAutoLayout: () => void;
+  replaceTree: (tree: Tree) => Promise<void>;
+
+  setSearchOpen: (open: boolean) => void;
+  setFilters: (patch: Partial<Filters>) => void;
+
   setViewport: (v: { x: number; y: number; zoom: number }) => void;
 
   exportJson: () => string;
@@ -92,12 +108,15 @@ const newTree = (): Tree => {
 
 const touch = (tree: Tree): Tree => ({ ...tree, updatedAt: new Date().toISOString() });
 
-export const useTreeStore = create<State & Actions>((set, get) => ({
+export const useTreeStore = create<State & Actions>()((set, get) => ({
   tree: null,
   isDemoMode: false,
   selectedPersonaId: null,
   panelPersonaId: null,
   loaded: false,
+  searchOpen: false,
+  filters: { tag: null, livingOnly: false, withMediaOnly: false },
+  fitViewSignal: 0,
 
   init: async () => {
     const stored = await loadTree();
@@ -507,6 +526,31 @@ export const useTreeStore = create<State & Actions>((set, get) => ({
     });
     scheduleSave(get);
   },
+
+  runAutoLayout: () => {
+    set((s) => {
+      if (!s.tree) return s;
+      const positions = autoLayout(s.tree.personas, s.tree.relationships);
+      const personas = { ...s.tree.personas };
+      for (const [id, pos] of Object.entries(positions)) {
+        if (personas[id]) personas[id] = { ...personas[id], position: pos };
+      }
+      return {
+        tree: touch({ ...s.tree, personas }),
+        isDemoMode: false,
+        fitViewSignal: s.fitViewSignal + 1,
+      };
+    });
+    scheduleSave(get);
+  },
+
+  replaceTree: async (tree) => {
+    set({ tree, isDemoMode: false, selectedPersonaId: null, panelPersonaId: null });
+    await saveTree(tree);
+  },
+
+  setSearchOpen: (open) => set({ searchOpen: open }),
+  setFilters: (patch) => set((s) => ({ filters: { ...s.filters, ...patch } })),
 
   setViewport: (v) => {
     set((s) => {

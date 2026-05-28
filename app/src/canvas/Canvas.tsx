@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Background,
   Controls,
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
+  useReactFlow,
   type Connection,
   type Edge,
   type EdgeMouseHandler,
@@ -18,6 +19,7 @@ import '@xyflow/react/dist/style.css';
 
 import { PersonNode } from './PersonNode';
 import { RelationshipEdge } from './RelationshipEdge';
+import { SearchPalette } from './SearchPalette';
 import { ConnectionTypeModal, type ConnectionDraft } from '../modals/ConnectionTypeModal';
 import { useTreeStore } from '../store/treeStore';
 import type { Persona, Relationship, RelationshipType } from '../types';
@@ -27,6 +29,16 @@ const edgeTypes = { rel: RelationshipEdge };
 
 function CanvasInner() {
   const tree = useTreeStore((s) => s.tree);
+  const filters = useTreeStore((s) => s.filters);
+  const fitViewSignal = useTreeStore((s) => s.fitViewSignal);
+  const { fitView } = useReactFlow();
+
+  useEffect(() => {
+    if (fitViewSignal > 0) {
+      const t = setTimeout(() => fitView({ duration: 400, padding: 0.2 }), 50);
+      return () => clearTimeout(t);
+    }
+  }, [fitViewSignal, fitView]);
   const movePersona = useTreeStore((s) => s.movePersona);
   const deletePersona = useTreeStore((s) => s.deletePersona);
   const deleteRelationship = useTreeStore((s) => s.deleteRelationship);
@@ -37,6 +49,13 @@ function CanvasInner() {
 
   const [draft, setDraft] = useState<ConnectionDraft | null>(null);
 
+  const matchesFilters = (p: Persona): boolean => {
+    if (filters.tag && !(p.tags ?? []).includes(filters.tag)) return false;
+    if (filters.livingOnly && (p.deathDate?.year || p.isLiving === false)) return false;
+    if (filters.withMediaOnly && p.mediaIds.length === 0) return false;
+    return true;
+  };
+
   const nodes: Node[] = useMemo(() => {
     if (!tree) return [];
     return Object.values(tree.personas).map<Node>((p: Persona) => ({
@@ -44,8 +63,10 @@ function CanvasInner() {
       type: 'person',
       position: p.position,
       data: { persona: p },
+      hidden: !matchesFilters(p),
     }));
-  }, [tree]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tree, filters]);
 
   const edges: Edge[] = useMemo(() => {
     if (!tree) return [];
@@ -135,6 +156,8 @@ function CanvasInner() {
           }}
         />
       )}
+
+      <SearchPalette />
     </>
   );
 }

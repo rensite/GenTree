@@ -1,4 +1,6 @@
+import { useMemo, useRef, useState } from 'react';
 import { useTreeStore } from './store/treeStore';
+import { exportGentree, importGentree } from './export/gentree';
 
 export function Toolbar() {
   const tree = useTreeStore((s) => s.tree);
@@ -10,6 +12,23 @@ export function Toolbar() {
   const startFresh = useTreeStore((s) => s.startFresh);
   const resetToDemo = useTreeStore((s) => s.resetToDemo);
   const openPanel = useTreeStore((s) => s.openPanel);
+  const runAutoLayout = useTreeStore((s) => s.runAutoLayout);
+  const setSearchOpen = useTreeStore((s) => s.setSearchOpen);
+  const filters = useTreeStore((s) => s.filters);
+  const setFilters = useTreeStore((s) => s.setFilters);
+  const replaceTree = useTreeStore((s) => s.replaceTree);
+
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const [openMenu, setOpenMenu] = useState<'filters' | 'export' | null>(null);
+
+  const allTags = useMemo(() => {
+    if (!tree) return [] as string[];
+    const s = new Set<string>();
+    for (const p of Object.values(tree.personas)) {
+      for (const t of p.tags ?? []) s.add(t);
+    }
+    return [...s].sort();
+  }, [tree]);
 
   const onAdd = () => {
     const id = addPersona({
@@ -24,50 +43,167 @@ export function Toolbar() {
     if (confirm('Удалить выбранную персону?')) deletePersona(selectedId);
   };
 
-  const onExport = () => {
-    const json = exportJson();
-    const blob = new Blob([json], { type: 'application/json' });
+  const downloadBlob = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${tree?.name ?? 'tree'}.json`;
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
   };
 
+  const onExportJson = () => {
+    const json = exportJson();
+    downloadBlob(new Blob([json], { type: 'application/json' }), `${tree?.name ?? 'tree'}.json`);
+    setOpenMenu(null);
+  };
+
+  const onExportGentree = async () => {
+    if (!tree) return;
+    const blob = await exportGentree(tree);
+    downloadBlob(blob, `${tree.name || 'tree'}.gentree`);
+    setOpenMenu(null);
+  };
+
+  const onImportFiles = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const file = files[0];
+    try {
+      const imported = await importGentree(file);
+      await replaceTree(imported);
+    } catch (err) {
+      alert(`Не удалось импортировать: ${(err as Error).message}`);
+    }
+  };
+
   const onStartFresh = async () => {
-    if (confirm('Создать пустое древо? Текущее демо будет заменено.')) {
+    if (confirm('Создать пустое древо? Текущее будет заменено.')) {
       await startFresh();
     }
   };
 
   const onReset = async () => {
-    if (confirm('Сбросить и загрузить демо Романовых? Все ваши изменения будут удалены.')) {
+    if (confirm('Сбросить и загрузить демо Романовых? Все изменения будут удалены.')) {
       await resetToDemo();
     }
   };
 
+  const activeFilters =
+    (filters.tag ? 1 : 0) + (filters.livingOnly ? 1 : 0) + (filters.withMediaOnly ? 1 : 0);
+
   return (
-    <div className="absolute top-3 left-3 right-3 flex gap-2 items-center z-10">
+    <div className="absolute top-3 left-3 right-3 flex gap-2 items-center z-10 flex-wrap">
       <div className="bg-panel border border-line rounded-card px-3.5 py-2 font-semibold shadow-soft">
-        GenTree <small className="text-muted font-normal ml-1.5">MVP · этап 1</small>
+        GenTree <small className="text-muted font-normal ml-1.5">MVP</small>
       </div>
 
       {isDemoMode && (
         <div className="bg-accent-soft border border-accent/30 text-accent rounded-card px-3 py-1.5 text-xs">
-          Демо-режим — любое изменение создаст ваше древо
+          Демо-режим
         </div>
       )}
+
+      <button
+        onClick={() => setSearchOpen(true)}
+        title="Поиск (⌘K)"
+        className="bg-panel border border-line rounded-card px-3 py-2 text-[13px] shadow-soft hover:bg-white flex items-center gap-1.5"
+      >
+        🔍 <span className="text-muted text-[11px]">⌘K</span>
+      </button>
 
       <div className="flex-1" />
 
       <Btn onClick={onAdd}>+ Персона</Btn>
       <Btn onClick={onDelete} disabled={!selectedId} danger>
-        Удалить выбранную
+        Удалить
       </Btn>
-      <Btn onClick={onExport}>Экспорт JSON</Btn>
-      <Btn onClick={onStartFresh}>Пустое древо</Btn>
-      <Btn onClick={onReset}>Сбросить к демо</Btn>
+      <Btn onClick={runAutoLayout}>Авто-раскладка</Btn>
+
+      <div className="relative">
+        <Btn onClick={() => setOpenMenu(openMenu === 'filters' ? null : 'filters')}>
+          Фильтры{activeFilters > 0 && ` · ${activeFilters}`}
+        </Btn>
+        {openMenu === 'filters' && (
+          <div className="absolute right-0 mt-1 w-64 bg-white border border-line rounded-card shadow-soft p-3 z-20 text-sm space-y-2">
+            <label className="block">
+              <span className="block text-[11px] text-muted uppercase mb-1">Тег</span>
+              <select
+                value={filters.tag ?? ''}
+                onChange={(e) => setFilters({ tag: e.target.value || null })}
+                className="w-full border border-line rounded-lg px-2 py-1"
+              >
+                <option value="">все теги</option>
+                {allTags.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={filters.livingOnly}
+                onChange={(e) => setFilters({ livingOnly: e.target.checked })}
+              />
+              <span>только живущих</span>
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={filters.withMediaOnly}
+                onChange={(e) => setFilters({ withMediaOnly: e.target.checked })}
+              />
+              <span>с медиа</span>
+            </label>
+            <button
+              onClick={() =>
+                setFilters({ tag: null, livingOnly: false, withMediaOnly: false })
+              }
+              className="text-[11px] text-muted hover:text-ink"
+            >
+              сбросить
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="relative">
+        <Btn onClick={() => setOpenMenu(openMenu === 'export' ? null : 'export')}>
+          Экспорт ▾
+        </Btn>
+        {openMenu === 'export' && (
+          <div className="absolute right-0 mt-1 w-56 bg-white border border-line rounded-card shadow-soft p-1 z-20 text-sm">
+            <button
+              onClick={onExportGentree}
+              className="block w-full text-left px-3 py-1.5 hover:bg-bg rounded"
+            >
+              .gentree (zip с медиа)
+            </button>
+            <button
+              onClick={onExportJson}
+              className="block w-full text-left px-3 py-1.5 hover:bg-bg rounded"
+            >
+              JSON (только метаданные)
+            </button>
+          </div>
+        )}
+      </div>
+
+      <Btn onClick={() => importInputRef.current?.click()}>Импорт</Btn>
+      <input
+        ref={importInputRef}
+        type="file"
+        accept=".gentree,.zip"
+        className="hidden"
+        onChange={(e) => {
+          void onImportFiles(e.target.files);
+          e.target.value = '';
+        }}
+      />
+
+      <Btn onClick={onStartFresh}>Новое</Btn>
+      <Btn onClick={onReset}>К демо</Btn>
     </div>
   );
 }
