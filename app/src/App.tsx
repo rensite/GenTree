@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Canvas } from './canvas/Canvas';
 import { PersonPanel } from './panel/PersonPanel';
+import { EdgePanel } from './panel/EdgePanel';
 import { Toolbar } from './Toolbar';
 import { useTreeStore } from './store/treeStore';
 
@@ -41,6 +42,7 @@ export default function App() {
       <Toolbar />
       <Canvas />
       <PersonPanel />
+      <EdgePanel />
     </div>
   );
 }

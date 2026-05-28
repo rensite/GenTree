@@ -21,6 +21,9 @@ export function Toolbar() {
   const setFilters = useTreeStore((s) => s.setFilters);
   const replaceTree = useTreeStore((s) => s.replaceTree);
   const runAutoLayoutAction = useTreeStore((s) => s.runAutoLayout);
+  const panelOpen = useTreeStore(
+    (s) => Boolean(s.panelPersonaId) || Boolean(s.panelEdgeId)
+  );
 
   const importInputRef = useRef<HTMLInputElement>(null);
   const [openMenu, setOpenMenu] = useState<'filters' | 'export' | null>(null);
@@ -113,7 +116,11 @@ export function Toolbar() {
     (filters.tag ? 1 : 0) + (filters.livingOnly ? 1 : 0) + (filters.withMediaOnly ? 1 : 0);
 
   return (
-    <div className="absolute top-3 left-3 right-3 flex gap-2 items-center z-10 flex-wrap">
+    <div
+      className={`absolute top-3 left-3 flex gap-2 items-center z-10 flex-wrap transition-[right] ${
+        panelOpen ? 'right-[392px]' : 'right-3'
+      }`}
+    >
       <div className="bg-panel border border-line rounded-card px-3.5 py-2 font-semibold shadow-soft">
         GenTree <small className="text-muted font-normal ml-1.5">MVP</small>
       </div>

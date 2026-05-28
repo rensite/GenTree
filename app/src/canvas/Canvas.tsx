@@ -31,6 +31,8 @@ function CanvasInner() {
   const tree = useTreeStore((s) => s.tree);
   const filters = useTreeStore((s) => s.filters);
   const fitViewSignal = useTreeStore((s) => s.fitViewSignal);
+  const openEdgePanel = useTreeStore((s) => s.openEdgePanel);
+  const setEditingEdge = useTreeStore((s) => s.setEditingEdge);
   const { fitView } = useReactFlow();
 
   useEffect(() => {
@@ -41,7 +43,6 @@ function CanvasInner() {
   }, [fitViewSignal, fitView]);
   const movePersona = useTreeStore((s) => s.movePersona);
   const deletePersona = useTreeStore((s) => s.deletePersona);
-  const deleteRelationship = useTreeStore((s) => s.deleteRelationship);
   const addRelationship = useTreeStore((s) => s.addRelationship);
   const setSelected = useTreeStore((s) => s.setSelected);
   const openPanel = useTreeStore((s) => s.openPanel);
@@ -105,11 +106,14 @@ function CanvasInner() {
     [openPanel]
   );
 
+  const onEdgeClick: EdgeMouseHandler = useCallback(
+    (_e, e) => openEdgePanel(e.id),
+    [openEdgePanel]
+  );
+
   const onEdgeDoubleClick: EdgeMouseHandler = useCallback(
-    (_e, e) => {
-      if (confirm('Удалить связь?')) deleteRelationship(e.id);
-    },
-    [deleteRelationship]
+    (_e, e) => setEditingEdge(e.id),
+    [setEditingEdge]
   );
 
   const onSelectionChange: OnSelectionChangeFunc = useCallback(
@@ -135,6 +139,7 @@ function CanvasInner() {
         onNodesChange={onNodesChange}
         onConnect={onConnect}
         onNodeDoubleClick={onNodeDoubleClick}
+        onEdgeClick={onEdgeClick}
         onEdgeDoubleClick={onEdgeDoubleClick}
         onSelectionChange={onSelectionChange}
         onMoveEnd={onMoveEnd}

@@ -21,6 +21,8 @@ type State = {
   isDemoMode: boolean;
   selectedPersonaId: string | null;
   panelPersonaId: string | null;
+  panelEdgeId: string | null;
+  editingEdgeId: string | null;
   loaded: boolean;
   searchOpen: boolean;
   filters: Filters;
@@ -34,6 +36,8 @@ type Actions = {
 
   setSelected: (id: string | null) => void;
   openPanel: (id: string | null) => void;
+  openEdgePanel: (id: string | null) => void;
+  setEditingEdge: (id: string | null) => void;
 
   addPersona: (p?: Partial<Persona>) => string;
   updatePersona: (id: string, patch: Partial<Persona>) => void;
@@ -113,6 +117,8 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   isDemoMode: false,
   selectedPersonaId: null,
   panelPersonaId: null,
+  panelEdgeId: null,
+  editingEdgeId: null,
   loaded: false,
   searchOpen: false,
   filters: { tag: null, livingOnly: false, withMediaOnly: false },
@@ -130,7 +136,13 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   startFresh: async () => {
     await clearTree();
     const t = newTree();
-    set({ tree: t, isDemoMode: false, selectedPersonaId: null, panelPersonaId: null });
+    set({
+      tree: t,
+      isDemoMode: false,
+      selectedPersonaId: null,
+      panelPersonaId: null,
+      panelEdgeId: null,
+    });
     await saveTree(t);
   },
 
@@ -141,11 +153,16 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
       isDemoMode: true,
       selectedPersonaId: null,
       panelPersonaId: null,
+      panelEdgeId: null,
     });
   },
 
   setSelected: (id) => set({ selectedPersonaId: id }),
-  openPanel: (id) => set({ panelPersonaId: id }),
+  openPanel: (id) =>
+    set({ panelPersonaId: id, panelEdgeId: id ? null : get().panelEdgeId }),
+  openEdgePanel: (id) =>
+    set({ panelEdgeId: id, panelPersonaId: id ? null : get().panelPersonaId }),
+  setEditingEdge: (id) => set({ editingEdgeId: id }),
 
   addPersona: (p) => {
     const id = uid('p');
@@ -326,9 +343,11 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
       createdAt: ts,
       ...extra,
     };
+    const canBeAvatar = kind === 'image' || kind === 'video';
     set((s) => {
       if (!s.tree || !s.tree.personas[personaId]) return s;
       const persona = s.tree.personas[personaId];
+      const shouldAutoAvatar = canBeAvatar && !persona.avatarId;
       return {
         tree: touch({
           ...s.tree,
@@ -338,6 +357,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
             [personaId]: {
               ...persona,
               mediaIds: [...persona.mediaIds, id],
+              avatarId: shouldAutoAvatar ? id : persona.avatarId,
               updatedAt: ts,
             },
           },
@@ -545,7 +565,13 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   },
 
   replaceTree: async (tree) => {
-    set({ tree, isDemoMode: false, selectedPersonaId: null, panelPersonaId: null });
+    set({
+      tree,
+      isDemoMode: false,
+      selectedPersonaId: null,
+      panelPersonaId: null,
+      panelEdgeId: null,
+    });
     await saveTree(tree);
   },
 
