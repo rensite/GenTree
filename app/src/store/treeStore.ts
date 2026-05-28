@@ -30,7 +30,13 @@ type State = {
   fitViewSignal: number;
   focusPersonaSignal: number;
   focusPersonaId: string | null;
+  /** Past tree snapshots, oldest first. Bounded by HISTORY_LIMIT. */
+  past: Tree[];
+  /** Tree snapshots to redo, most recent undone first. Cleared on any new mutation. */
+  future: Tree[];
 };
+
+const HISTORY_LIMIT = 50;
 
 type Actions = {
   init: () => Promise<void>;
@@ -78,6 +84,11 @@ type Actions = {
   runAutoLayout: () => void;
   replaceTree: (tree: Tree) => Promise<void>;
 
+  /** Snapshot the current tree into history. Call BEFORE the mutation. */
+  pushHistory: () => void;
+  undo: () => void;
+  redo: () => void;
+
   setSearchOpen: (open: boolean) => void;
   setFilters: (patch: Partial<Filters>) => void;
   focusPersona: (id: string) => void;
@@ -115,6 +126,20 @@ const newTree = (): Tree => {
 };
 
 const touch = (tree: Tree): Tree => ({ ...tree, updatedAt: new Date().toISOString() });
+
+/**
+ * Snapshot the current tree into history. Idempotent: if the previous most
+ * recent past entry is already this same tree reference, do nothing — this
+ * keeps drag operations from filling the stack on every mouse-move tick.
+ */
+function snapshotHistory(get: () => State & Actions, set: (s: Partial<State>) => void) {
+  const s = get();
+  if (!s.tree) return;
+  if (s.past[s.past.length - 1] === s.tree) return;
+  const next = [...s.past, s.tree];
+  if (next.length > HISTORY_LIMIT) next.splice(0, next.length - HISTORY_LIMIT);
+  set({ past: next, future: [] });
+}
 
 function computeNewPersonaPosition(
   personas: Persona[]
@@ -167,6 +192,8 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   fitViewSignal: 0,
   focusPersonaSignal: 0,
   focusPersonaId: null,
+  past: [],
+  future: [],
 
   init: async () => {
     const stored = await loadTree();
@@ -186,6 +213,8 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
       selectedPersonaId: null,
       panelPersonaId: null,
       panelEdgeId: null,
+      past: [],
+      future: [],
     });
     await saveTree(t);
   },
@@ -198,6 +227,8 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
       selectedPersonaId: null,
       panelPersonaId: null,
       panelEdgeId: null,
+      past: [],
+      future: [],
     });
     await seedDemoPortraits(get);
     // Restore demo flag (addMediaAsset toggles it off).
@@ -212,6 +243,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   setEditingEdge: (id) => set({ editingEdgeId: id }),
 
   addPersona: (p) => {
+    snapshotHistory(get, set);
     const id = uid('p');
     const ts = new Date().toISOString();
     const existingTree = get().tree;
@@ -250,6 +282,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   },
 
   updatePersona: (id, patch) => {
+    snapshotHistory(get, set);
     set((s) => {
       if (!s.tree || !s.tree.personas[id]) return s;
       const updated: Persona = {
@@ -269,6 +302,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   },
 
   deletePersona: (id) => {
+    snapshotHistory(get, set);
     const orphanBlobs: string[] = [];
     set((s) => {
       if (!s.tree) return s;
@@ -322,6 +356,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   },
 
   addRelationship: (from, to, type, extra) => {
+    snapshotHistory(get, set);
     const id = uid('r');
     const ts = new Date().toISOString();
     const rel: Relationship = {
@@ -348,6 +383,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   },
 
   deleteRelationship: (id) => {
+    snapshotHistory(get, set);
     set((s) => {
       if (!s.tree) return s;
       const { [id]: _gone, ...rest } = s.tree.relationships;
@@ -452,6 +488,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   },
 
   setAvatar: (personaId, assetId) => {
+    snapshotHistory(get, set);
     set((s) => {
       if (!s.tree || !s.tree.personas[personaId]) return s;
       const p = s.tree.personas[personaId];
@@ -474,6 +511,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   },
 
   addStory: (personaIds, title, body, extra) => {
+    snapshotHistory(get, set);
     const id = uid('s');
     const ts = new Date().toISOString();
     const story: Story = {
@@ -506,6 +544,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   },
 
   updateStory: (id, patch) => {
+    snapshotHistory(get, set);
     set((s) => {
       if (!s.tree || !s.tree.stories[id]) return s;
       const updated: Story = {
@@ -522,6 +561,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   },
 
   deleteStory: (id) => {
+    snapshotHistory(get, set);
     set((s) => {
       if (!s.tree) return s;
       const story = s.tree.stories[id];
@@ -543,6 +583,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   },
 
   setStoryPersonas: (id, personaIds) => {
+    snapshotHistory(get, set);
     set((s) => {
       if (!s.tree || !s.tree.stories[id]) return s;
       const prev = s.tree.stories[id];
@@ -580,6 +621,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   },
 
   updateRelationship: (id, patch) => {
+    snapshotHistory(get, set);
     set((s) => {
       if (!s.tree || !s.tree.relationships[id]) return s;
       const updated: Relationship = {
@@ -599,6 +641,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   },
 
   runAutoLayout: () => {
+    snapshotHistory(get, set);
     set((s) => {
       if (!s.tree) return s;
       const positions = autoLayout(s.tree.personas, s.tree.relationships);
@@ -622,8 +665,38 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
       selectedPersonaId: null,
       panelPersonaId: null,
       panelEdgeId: null,
+      past: [],
+      future: [],
     });
     await saveTree(tree);
+  },
+
+  pushHistory: () => snapshotHistory(get, set),
+
+  undo: () => {
+    const s = get();
+    if (s.past.length === 0 || !s.tree) return;
+    const prev = s.past[s.past.length - 1];
+    set({
+      past: s.past.slice(0, -1),
+      future: [...s.future, s.tree],
+      tree: prev,
+      isDemoMode: false,
+    });
+    scheduleSave(get);
+  },
+
+  redo: () => {
+    const s = get();
+    if (s.future.length === 0 || !s.tree) return;
+    const next = s.future[s.future.length - 1];
+    set({
+      future: s.future.slice(0, -1),
+      past: [...s.past, s.tree],
+      tree: next,
+      isDemoMode: false,
+    });
+    scheduleSave(get);
   },
 
   setSearchOpen: (open) => set({ searchOpen: open }),

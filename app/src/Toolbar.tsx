@@ -23,6 +23,10 @@ export function Toolbar() {
   const setFilters = useTreeStore((s) => s.setFilters);
   const replaceTree = useTreeStore((s) => s.replaceTree);
   const runAutoLayoutAction = useTreeStore((s) => s.runAutoLayout);
+  const undo = useTreeStore((s) => s.undo);
+  const redo = useTreeStore((s) => s.redo);
+  const canUndo = useTreeStore((s) => s.past.length > 0);
+  const canRedo = useTreeStore((s) => s.future.length > 0);
   const panelOpen = useTreeStore(
     (s) => Boolean(s.panelPersonaId) || Boolean(s.panelEdgeId)
   );
@@ -142,6 +146,13 @@ export function Toolbar() {
 
       <div className="flex-1" />
 
+      <Btn onClick={undo} disabled={!canUndo} title="Отменить (⌘Z)">
+        ↶
+      </Btn>
+      <Btn onClick={redo} disabled={!canRedo} title="Повторить (⌘⇧Z)">
+        ↷
+      </Btn>
+
       <Btn onClick={onAdd}>+ Персона</Btn>
       <Btn onClick={onDelete} disabled={!selectedId} danger>
         Удалить
@@ -250,16 +261,19 @@ function Btn({
   onClick,
   disabled,
   danger,
+  title,
 }: {
   children: React.ReactNode;
   onClick?: () => void;
   disabled?: boolean;
   danger?: boolean;
+  title?: string;
 }) {
   return (
     <button
       onClick={onClick}
       disabled={disabled}
+      title={title}
       className={`bg-panel border border-line rounded-card px-3 py-2 text-[13px] shadow-soft hover:bg-white active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed ${
         danger ? 'text-danger' : 'text-ink'
       }`}

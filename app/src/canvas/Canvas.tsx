@@ -71,6 +71,9 @@ function CanvasInner() {
   const setSelected = useTreeStore((s) => s.setSelected);
   const openPanel = useTreeStore((s) => s.openPanel);
   const setViewport = useTreeStore((s) => s.setViewport);
+  const pushHistory = useTreeStore((s) => s.pushHistory);
+  // Track whether we've already snapshotted history for the in-progress drag.
+  const dragSnapshotted = useRef(false);
 
   const [draft, setDraft] = useState<ConnectionDraft | null>(null);
 
@@ -115,16 +118,23 @@ function CanvasInner() {
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
       for (const c of changes) {
-        if (c.type === 'position' && c.position && !c.dragging) {
-          movePersona(c.id, c.position);
-        } else if (c.type === 'position' && c.position && c.dragging) {
+        if (c.type === 'position' && c.position) {
+          if (c.dragging && !dragSnapshotted.current) {
+            // First frame of a drag — snapshot the pre-drag tree once.
+            pushHistory();
+            dragSnapshotted.current = true;
+          } else if (!c.dragging) {
+            // Drag ended (or programmatic move). Reset the latch so the next
+            // drag pushes its own snapshot.
+            dragSnapshotted.current = false;
+          }
           movePersona(c.id, c.position);
         } else if (c.type === 'remove') {
           deletePersona(c.id);
         }
       }
     },
-    [movePersona, deletePersona]
+    [movePersona, deletePersona, pushHistory]
   );
 
   const onConnect = useCallback((conn: Connection) => {
