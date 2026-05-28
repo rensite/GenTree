@@ -186,6 +186,208 @@ for (const [parent, child] of parents) {
   );
 }
 
+// ── Утиные истории / клан Маккряк ──────────────────────────────────────────
+const DUCK_X_OFFSET = 1200;
+const DX = 280;
+const duckY = {
+  gp: Y[COL.gp],
+  p: Y[COL.p],
+  ch: Y[COL.ch],
+  gch: Y[COL.ch] + 280,
+};
+
+const duckPersonas: Persona[] = [
+  person({
+    id: 'p-fergus',
+    firstName: 'Фергус',
+    lastName: 'Маккряк',
+    gender: 'male',
+    birthDate: { year: 1815 },
+    deathDate: { year: 1902 },
+    birthPlace: 'Глазго, Шотландия',
+    bio: 'Глава клана Маккряк. Отец Скруджа, Матильды и Гортензии.',
+    tags: ['утки', 'клан Маккряк'],
+    position: { x: DUCK_X_OFFSET, y: duckY.gp },
+  }),
+  person({
+    id: 'p-downy',
+    firstName: 'Дауни',
+    maidenName: 'О’Дрейк',
+    gender: 'female',
+    birthDate: { year: 1810 },
+    deathDate: { year: 1897 },
+    birthPlace: 'Шотландия',
+    bio: 'Супруга Фергуса Маккряка.',
+    tags: ['утки', 'клан Маккряк'],
+    position: { x: DUCK_X_OFFSET + DX, y: duckY.gp },
+  }),
+
+  person({
+    id: 'p-scrooge',
+    firstName: 'Скрудж',
+    lastName: 'Макдак',
+    gender: 'male',
+    birthDate: { year: 1867 },
+    birthPlace: 'Глазго, Шотландия',
+    occupation: 'Миллиардер',
+    bio: 'Самый богатый селезень в мире. Хозяин «Денежного хранилища» в Даксбурге.',
+    tags: ['утки', 'клан Маккряк', 'Даксбург'],
+    position: { x: DUCK_X_OFFSET - DX, y: duckY.p },
+  }),
+  person({
+    id: 'p-matilda',
+    firstName: 'Матильда',
+    lastName: 'Макдак',
+    gender: 'female',
+    birthDate: { year: 1872 },
+    bio: 'Сестра Скруджа. Жила в фамильном замке Маккряк.',
+    tags: ['утки', 'клан Маккряк'],
+    position: { x: DUCK_X_OFFSET, y: duckY.p },
+  }),
+  person({
+    id: 'p-hortense',
+    firstName: 'Гортензия',
+    lastName: 'Макдак',
+    gender: 'female',
+    birthDate: { year: 1876 },
+    deathDate: { year: 1922 },
+    bio: 'Младшая сестра Скруджа. Мать Дональда и Деллы.',
+    tags: ['утки', 'клан Маккряк'],
+    position: { x: DUCK_X_OFFSET + DX, y: duckY.p },
+  }),
+  person({
+    id: 'p-quackmore',
+    firstName: 'Куакмор',
+    lastName: 'Дак',
+    gender: 'male',
+    birthDate: { year: 1875 },
+    bio: 'Супруг Гортензии. Известен взрывным характером.',
+    tags: ['утки', 'клан Дак'],
+    position: { x: DUCK_X_OFFSET + DX * 2, y: duckY.p },
+  }),
+
+  person({
+    id: 'p-donald',
+    firstName: 'Дональд',
+    lastName: 'Дак',
+    gender: 'male',
+    birthDate: { year: 1920, month: 6, day: 9 },
+    birthPlace: 'Даксбург',
+    occupation: 'Моряк',
+    bio: 'Племянник Скруджа. Опекун троих племянников.',
+    tags: ['утки', 'клан Дак', 'Даксбург'],
+    position: { x: DUCK_X_OFFSET + DX, y: duckY.ch },
+  }),
+  person({
+    id: 'p-della',
+    firstName: 'Делла',
+    lastName: 'Дак',
+    gender: 'female',
+    birthDate: { year: 1920, month: 6, day: 9 },
+    birthPlace: 'Даксбург',
+    occupation: 'Лётчик-испытатель',
+    bio: 'Сестра-близнец Дональда. Мать тройни.',
+    tags: ['утки', 'клан Дак'],
+    position: { x: DUCK_X_OFFSET + DX * 2, y: duckY.ch },
+  }),
+
+  person({
+    id: 'p-billy',
+    firstName: 'Билли',
+    lastName: 'Дак',
+    gender: 'male',
+    birthDate: { year: 2005 },
+    bio: 'Старший из тройни. Носит красное.',
+    tags: ['утки', 'клан Дак', 'племянники'],
+    position: { x: DUCK_X_OFFSET + DX, y: duckY.gch },
+  }),
+  person({
+    id: 'p-willy',
+    firstName: 'Вилли',
+    lastName: 'Дак',
+    gender: 'male',
+    birthDate: { year: 2005 },
+    bio: 'Средний из тройни. Носит синее.',
+    tags: ['утки', 'клан Дак', 'племянники'],
+    position: { x: DUCK_X_OFFSET + DX * 2, y: duckY.gch },
+  }),
+  person({
+    id: 'p-dilly',
+    firstName: 'Дилли',
+    lastName: 'Дак',
+    gender: 'male',
+    birthDate: { year: 2005 },
+    bio: 'Младший из тройни. Носит зелёное.',
+    tags: ['утки', 'клан Дак', 'племянники'],
+    position: { x: DUCK_X_OFFSET + DX * 3, y: duckY.gch },
+  }),
+];
+personas.push(...duckPersonas);
+
+const duckMarriages: Array<{
+  id: string;
+  from: string;
+  to: string;
+  year?: number;
+  endYear?: number;
+  endReason?: 'death';
+}> = [
+  { id: 'r-marr-fergus-downy', from: 'p-fergus', to: 'p-downy', year: 1840, endYear: 1897, endReason: 'death' },
+  { id: 'r-marr-hortense-quackmore', from: 'p-hortense', to: 'p-quackmore', year: 1919, endYear: 1922, endReason: 'death' },
+];
+for (const m of duckMarriages) {
+  relationships.push(
+    rel({
+      id: m.id,
+      type: 'partner',
+      fromPersonaId: m.from,
+      toPersonaId: m.to,
+      unionType: 'marriage',
+      startDate: m.year ? { year: m.year } : undefined,
+      endDate: m.endYear ? { year: m.endYear } : undefined,
+      endReason: m.endReason ?? null,
+    })
+  );
+}
+
+const duckParents: Array<[string, string]> = [
+  ['p-fergus', 'p-scrooge'],
+  ['p-downy', 'p-scrooge'],
+  ['p-fergus', 'p-matilda'],
+  ['p-downy', 'p-matilda'],
+  ['p-fergus', 'p-hortense'],
+  ['p-downy', 'p-hortense'],
+  ['p-hortense', 'p-donald'],
+  ['p-quackmore', 'p-donald'],
+  ['p-hortense', 'p-della'],
+  ['p-quackmore', 'p-della'],
+  ['p-della', 'p-billy'],
+  ['p-della', 'p-willy'],
+  ['p-della', 'p-dilly'],
+];
+for (const [parent, child] of duckParents) {
+  relationships.push(
+    rel({
+      id: `r-pc-${parent}-${child}`,
+      type: 'parent-child',
+      fromPersonaId: parent,
+      toPersonaId: child,
+      parentRole: 'biological',
+    })
+  );
+}
+
+// Дядя-племянник — каноничная «утиная» связь Скрудж ↔ Дональд
+relationships.push(
+  rel({
+    id: 'r-custom-scrooge-donald',
+    type: 'custom',
+    fromPersonaId: 'p-scrooge',
+    toPersonaId: 'p-donald',
+    customLabel: 'дядя',
+  })
+);
+
 export function makeDemoTree(): Tree {
   const ts = now();
   const personasMap: Record<string, Persona> = {};
@@ -195,8 +397,8 @@ export function makeDemoTree(): Tree {
 
   return {
     id: 'tree-demo',
-    name: 'Семья Романовых',
-    description: 'Демо-древо. Александр III, Николай II и его дети.',
+    name: 'Демо: Романовы и Маккряки',
+    description: 'Два клана для демонстрации: Романовы (Александр III → Николай II → дети) и клан Маккряк-Дак из «Утиных историй» с Скруджем, Дональдом и племянниками.',
     personas: personasMap,
     relationships: relsMap,
     media: {},

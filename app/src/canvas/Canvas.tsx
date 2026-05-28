@@ -43,13 +43,12 @@ function CanvasInner() {
     }
   }, [fitViewSignal, fitView]);
 
-  useEffect(() => {
+  const onInit = useCallback(() => {
     if (didInitialFit.current) return;
-    if (!tree || Object.keys(tree.personas).length === 0) return;
     didInitialFit.current = true;
-    const t = setTimeout(() => fitView({ duration: 0, padding: 0.2 }), 50);
-    return () => clearTimeout(t);
-  }, [tree, fitView]);
+    // Wait one frame for nodes to be measured, then fit them all.
+    requestAnimationFrame(() => fitView({ duration: 0, padding: 0.2 }));
+  }, [fitView]);
   const movePersona = useTreeStore((s) => s.movePersona);
   const deletePersona = useTreeStore((s) => s.deletePersona);
   const addRelationship = useTreeStore((s) => s.addRelationship);
@@ -153,6 +152,7 @@ function CanvasInner() {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         defaultViewport={tree.canvas.viewport}
+        onInit={onInit}
         onNodesChange={onNodesChange}
         onConnect={onConnect}
         onNodeDoubleClick={onNodeDoubleClick}
