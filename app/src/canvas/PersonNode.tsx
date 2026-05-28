@@ -19,11 +19,13 @@ function PersonNodeImpl({ data, selected }: NodeProps<PersonRfNode>) {
   );
   const mediaMap = useTreeStore((s) => s.tree?.media);
   const mediaCounts = useMemo(() => {
-    const counts = { image: 0, video: 0, audio: 0, doc: 0 };
+    const counts = { image: 0, video: 0, audio: 0, document: 0, pdf: 0 };
     if (!mediaMap) return counts;
     for (const id of p.mediaIds) {
       const a: MediaAsset | undefined = mediaMap[id];
-      if (a && a.kind in counts) counts[a.kind] += 1;
+      if (!a) continue;
+      if (a.kind === 'document' && a.mimeType === 'application/pdf') counts.pdf += 1;
+      else if (a.kind in counts) counts[a.kind as keyof typeof counts] += 1;
     }
     return counts;
   }, [mediaMap, p.mediaIds]);
@@ -84,14 +86,15 @@ function MediaBadges({
   counts,
   storyCount,
 }: {
-  counts: { image: number; video: number; audio: number; doc: number };
+  counts: { image: number; video: number; audio: number; document: number; pdf: number };
   storyCount: number;
 }) {
   const items: Array<{ icon: string; n: number; title: string }> = [];
   if (counts.image) items.push({ icon: '📷', n: counts.image, title: 'фотографии' });
   if (counts.video) items.push({ icon: '🎬', n: counts.video, title: 'видео' });
   if (counts.audio) items.push({ icon: '🎙', n: counts.audio, title: 'аудио' });
-  if (counts.doc) items.push({ icon: '📄', n: counts.doc, title: 'документы' });
+  if (counts.pdf) items.push({ icon: '📕', n: counts.pdf, title: 'PDF' });
+  if (counts.document) items.push({ icon: '📄', n: counts.document, title: 'документы' });
   if (storyCount) items.push({ icon: '📖', n: storyCount, title: 'истории' });
   if (items.length === 0) return null;
   return (

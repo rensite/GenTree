@@ -48,6 +48,17 @@ export function MediaLightbox({ asset, onClose }: Props) {
             <video src={url} controls className="max-w-[80vw] max-h-[75vh]" />
           ) : asset.kind === 'audio' ? (
             <audio src={url} controls className="w-[60vw] min-w-[300px]" />
+          ) : asset.mimeType === 'application/pdf' ? (
+            <div className="flex flex-col items-center gap-2 w-full">
+              <iframe
+                src={url}
+                title={asset.fileName}
+                className="w-[80vw] h-[75vh] bg-white border border-line rounded"
+              />
+              <a href={url} download={asset.fileName} className="text-accent text-xs underline">
+                Скачать {asset.fileName}
+              </a>
+            </div>
           ) : (
             <a href={url} download={asset.fileName} className="text-accent underline py-10">
               Скачать {asset.fileName}

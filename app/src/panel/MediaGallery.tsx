@@ -75,7 +75,7 @@ export function MediaGallery({ personaId }: { personaId: string }) {
           ref={fileInputRef}
           type="file"
           multiple
-          accept="image/*,video/*,audio/*"
+          accept="image/*,video/*,audio/*,application/pdf,.pdf"
           onChange={(e) => {
             if (e.target.files) void handleFiles(e.target.files);
             e.target.value = '';
@@ -140,7 +140,13 @@ function MediaTile({
       ) : (
         <div className="w-full h-full flex flex-col items-center justify-center text-muted text-[10px] bg-bg p-1 text-center">
           <span className="text-2xl">
-            {asset.kind === 'video' ? '🎬' : asset.kind === 'audio' ? '🎙' : '📄'}
+            {asset.kind === 'video'
+              ? '🎬'
+              : asset.kind === 'audio'
+                ? '🎙'
+                : asset.mimeType === 'application/pdf'
+                  ? '📕'
+                  : '📄'}
           </span>
           <span className="truncate w-full mt-1">{asset.fileName}</span>
         </div>
