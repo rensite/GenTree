@@ -1,14 +1,18 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
-import { memo, useMemo } from 'react';
+import { memo } from 'react';
 import { formatYears, initials } from '../lib/date';
 import { useMediaBlob } from '../lib/useMediaBlob';
 import { useTreeStore } from '../store/treeStore';
-import type { MediaAsset, Persona } from '../types';
+import type { Persona } from '../types';
+import type { MediaCounts } from './mediaCounts';
 
-export type PersonRfNode = Node<{ persona: Persona }, 'person'>;
+export type PersonRfNode = Node<
+  { persona: Persona; mediaCounts: MediaCounts; storyCount: number },
+  'person'
+>;
 
 function PersonNodeImpl({ data, selected }: NodeProps<PersonRfNode>) {
-  const p = data.persona;
+  const { persona: p, mediaCounts, storyCount } = data;
   const place = p.birthPlace ?? '';
   const tags = p.tags ?? [];
   const avatarAsset = useTreeStore((s) =>
@@ -17,19 +21,6 @@ function PersonNodeImpl({ data, selected }: NodeProps<PersonRfNode>) {
   const avatarUrl = useMediaBlob(
     avatarAsset?.thumbnailBlobKey ?? avatarAsset?.blobKey
   );
-  const mediaMap = useTreeStore((s) => s.tree?.media);
-  const mediaCounts = useMemo(() => {
-    const counts = { image: 0, video: 0, audio: 0, document: 0, pdf: 0 };
-    if (!mediaMap) return counts;
-    for (const id of p.mediaIds) {
-      const a: MediaAsset | undefined = mediaMap[id];
-      if (!a) continue;
-      if (a.kind === 'document' && a.mimeType === 'application/pdf') counts.pdf += 1;
-      else if (a.kind in counts) counts[a.kind as keyof typeof counts] += 1;
-    }
-    return counts;
-  }, [mediaMap, p.mediaIds]);
-  const storyCount = p.storyIds.length;
 
   return (
     <div
@@ -86,7 +77,7 @@ function MediaBadges({
   counts,
   storyCount,
 }: {
-  counts: { image: number; video: number; audio: number; document: number; pdf: number };
+  counts: MediaCounts;
   storyCount: number;
 }) {
   const items: Array<{ icon: string; n: number; title: string }> = [];

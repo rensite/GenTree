@@ -18,6 +18,7 @@ import {
 import '@xyflow/react/dist/style.css';
 
 import { PersonNode } from './PersonNode';
+import { mediaCountsFor } from './mediaCounts';
 import { RelationshipEdge } from './RelationshipEdge';
 import { SearchPalette } from './SearchPalette';
 import { ConnectionTypeModal, type ConnectionDraft } from '../modals/ConnectionTypeModal';
@@ -26,6 +27,14 @@ import type { Persona, Relationship, RelationshipType } from '../types';
 
 const nodeTypes = { person: PersonNode };
 const edgeTypes = { rel: RelationshipEdge };
+
+// Cache of React Flow node objects keyed by the immutable persona they render.
+// A persona's object identity changes whenever its data (incl. mediaIds)
+// changes, so reusing the cached node for an unchanged persona keeps its `data`
+// reference stable — meaning a mutation to one persona re-renders only that
+// node, not every node on the canvas. Keyed by object identity and weakly held,
+// so removed personas are garbage-collected automatically.
+const nodeCache = new WeakMap<Persona, { hidden: boolean; node: Node }>();
 
 function CanvasInner() {
   const tree = useTreeStore((s) => s.tree);
@@ -86,13 +95,27 @@ function CanvasInner() {
 
   const nodes: Node[] = useMemo(() => {
     if (!tree) return [];
-    return Object.values(tree.personas).map<Node>((p: Persona) => ({
-      id: p.id,
-      type: 'person',
-      position: p.position,
-      data: { persona: p },
-      hidden: !matchesFilters(p),
-    }));
+    const media = tree.media;
+    return Object.values(tree.personas).map<Node>((p: Persona) => {
+      const hidden = !matchesFilters(p);
+      const cached = nodeCache.get(p);
+      // Reuse the cached node when this exact persona object and its filtered
+      // visibility are unchanged; rebuild (and re-cache) otherwise.
+      if (cached && cached.hidden === hidden) return cached.node;
+      const node: Node = {
+        id: p.id,
+        type: 'person',
+        position: p.position,
+        data: {
+          persona: p,
+          mediaCounts: mediaCountsFor(p.mediaIds, media),
+          storyCount: p.storyIds.length,
+        },
+        hidden,
+      };
+      nodeCache.set(p, { hidden, node });
+      return node;
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tree, filters]);
 
