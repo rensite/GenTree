@@ -166,3 +166,49 @@ describe('history', () => {
     expect(useTreeStore.getState().tree?.personas[id].avatarId).toBeUndefined();
   });
 });
+
+describe('history coalescing', () => {
+  it('merges a rapid burst of field edits into one undo step', () => {
+    const { addPersona, updatePersona, undo } = useTreeStore.getState();
+    const id = addPersona({ firstName: 'Анна' });
+    expect(useTreeStore.getState().past).toHaveLength(1);
+
+    // Simulate typing a surname one keystroke at a time.
+    for (const v of ['С', 'См', 'Сми', 'Смит']) updatePersona(id, { lastName: v });
+    expect(useTreeStore.getState().tree?.personas[id].lastName).toBe('Смит');
+    // The entire typing burst added exactly ONE history entry, not four.
+    expect(useTreeStore.getState().past).toHaveLength(2);
+
+    undo();
+    // A single undo rewinds the whole edit, not one character.
+    expect(useTreeStore.getState().tree?.personas[id].lastName).toBeUndefined();
+    expect(useTreeStore.getState().tree?.personas[id].firstName).toBe('Анна');
+  });
+
+  it('starts a fresh history burst after a pause beyond the coalesce window', () => {
+    vi.useFakeTimers();
+    try {
+      const { addPersona, updatePersona } = useTreeStore.getState();
+      const id = addPersona({ firstName: 'A' });
+      updatePersona(id, { bio: 'one' });
+      updatePersona(id, { bio: 'one two' }); // same burst
+      expect(useTreeStore.getState().past).toHaveLength(2);
+
+      vi.advanceTimersByTime(1000); // exceed COALESCE_MS (600)
+      updatePersona(id, { bio: 'one two three' }); // new burst -> new entry
+      expect(useTreeStore.getState().past).toHaveLength(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('movePersona does not push history (drag snapshots once at drag start)', () => {
+    const { addPersona, movePersona } = useTreeStore.getState();
+    const id = addPersona({ firstName: 'P' });
+    const before = useTreeStore.getState().past.length;
+    movePersona(id, { x: 50, y: 50 });
+    movePersona(id, { x: 60, y: 70 });
+    expect(useTreeStore.getState().past).toHaveLength(before);
+    expect(useTreeStore.getState().tree?.personas[id].position).toEqual({ x: 60, y: 70 });
+  });
+});

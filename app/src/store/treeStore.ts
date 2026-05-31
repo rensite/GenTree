@@ -54,6 +54,18 @@ type State = {
 
 const HISTORY_LIMIT = 50;
 
+/**
+ * How a mutation interacts with the undo stack:
+ * - `push`     — snapshot the pre-mutation tree as its own history entry.
+ * - `coalesce` — merge a burst of rapid edits (e.g. typing in a field) into a
+ *                single history entry, so undo rewinds whole edits, not chars.
+ * - `skip`     — don't touch history at all (drag ticks, media side-channels).
+ */
+type HistoryMode = 'push' | 'coalesce' | 'skip';
+
+/** Max gap between coalesced edits before a new history burst starts. */
+const COALESCE_MS = 600;
+
 type Actions = {
   init: () => Promise<void>;
   startFresh: () => Promise<void>;
@@ -211,7 +223,50 @@ async function seedDemoPortraits(
   }
 }
 
-export const useTreeStore = create<State & Actions>()((set, get) => ({
+export const useTreeStore = create<State & Actions>()((set, get) => {
+  // Coalescing state for `history: 'coalesce'`. Private to the store closure.
+  let coalescing = false;
+  let lastCoalesceAt = 0;
+
+  /**
+   * The single chokepoint for every tree mutation. Applies a pure recipe,
+   * manages the undo snapshot per `history` mode, bumps `updatedAt`, exits demo
+   * mode, and schedules a debounced save. Recipes must be pure (no store writes)
+   * and return the next tree, or null to abort with no change.
+   */
+  const applyMutation = (
+    recipe: (tree: Tree) => Tree | null,
+    opts: { history?: HistoryMode; touch?: boolean; extra?: Partial<State> } = {}
+  ): void => {
+    const { history = 'push', touch: doTouch = true, extra } = opts;
+    const current = get().tree;
+    if (!current) return;
+    const next = recipe(current);
+    if (!next || next === current) return;
+
+    if (history === 'push') {
+      coalescing = false;
+      snapshotHistory(get, set);
+    } else if (history === 'coalesce') {
+      const now = Date.now();
+      if (!coalescing || now - lastCoalesceAt > COALESCE_MS) snapshotHistory(get, set);
+      coalescing = true;
+      lastCoalesceAt = now;
+    } else {
+      coalescing = false;
+    }
+
+    set({ tree: doTouch ? touch(next) : next, isDemoMode: false, ...(extra ?? {}) });
+    scheduleSave(get);
+  };
+
+  /** Snapshot the current tree, ending any in-progress coalesce burst. */
+  const snapshot = () => {
+    coalescing = false;
+    snapshotHistory(get, set);
+  };
+
+  return {
   tree: null,
   isDemoMode: false,
   selectedPersonaId: null,
@@ -315,7 +370,6 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   setEditingEdge: (id) => set({ editingEdgeId: id }),
 
   addPersona: (p) => {
-    snapshotHistory(get, set);
     const id = uid('p');
     const ts = new Date().toISOString();
     const existingTree = get().tree;
@@ -339,96 +393,84 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
       createdAt: ts,
       updatedAt: ts,
     };
-    set((s) => {
-      if (!s.tree) return s;
-      return {
-        tree: touch({
-          ...s.tree,
-          personas: { ...s.tree.personas, [id]: persona },
-        }),
-        isDemoMode: false,
-      };
-    });
-    scheduleSave(get);
+    applyMutation((tree) => ({
+      ...tree,
+      personas: { ...tree.personas, [id]: persona },
+    }));
     return id;
   },
 
   updatePersona: (id, patch) => {
-    snapshotHistory(get, set);
-    set((s) => {
-      if (!s.tree || !s.tree.personas[id]) return s;
-      const updated: Persona = {
-        ...s.tree.personas[id],
-        ...patch,
-        updatedAt: new Date().toISOString(),
-      };
-      return {
-        tree: touch({
-          ...s.tree,
-          personas: { ...s.tree.personas, [id]: updated },
-        }),
-        isDemoMode: false,
-      };
-    });
-    scheduleSave(get);
+    applyMutation(
+      (tree) => {
+        const existing = tree.personas[id];
+        if (!existing) return null;
+        return {
+          ...tree,
+          personas: {
+            ...tree.personas,
+            [id]: { ...existing, ...patch, updatedAt: new Date().toISOString() },
+          },
+        };
+      },
+      // Field edits arrive one keystroke at a time — coalesce so undo rewinds
+      // the whole edit, not character by character.
+      { history: 'coalesce' }
+    );
   },
 
   deletePersona: (id) => {
-    snapshotHistory(get, set);
     const orphanBlobs: string[] = [];
-    set((s) => {
-      if (!s.tree) return s;
-      const persona = s.tree.personas[id];
-      const { [id]: _gone, ...rest } = s.tree.personas;
-      const filteredRels: Record<string, Relationship> = {};
-      for (const [rid, r] of Object.entries(s.tree.relationships)) {
-        if (r.fromPersonaId !== id && r.toPersonaId !== id) filteredRels[rid] = r;
-      }
-      const media = { ...s.tree.media };
-      if (persona) {
-        for (const mid of persona.mediaIds) {
-          const asset = media[mid];
-          if (!asset) continue;
-          const remaining = asset.personaIds.filter((pid) => pid !== id);
-          if (remaining.length === 0) {
-            orphanBlobs.push(asset.blobKey);
-            if (asset.thumbnailBlobKey) orphanBlobs.push(asset.thumbnailBlobKey);
-            delete media[mid];
-          } else {
-            media[mid] = { ...asset, personaIds: remaining };
+    const s0 = get();
+    applyMutation(
+      (tree) => {
+        const persona = tree.personas[id];
+        const { [id]: _gone, ...rest } = tree.personas;
+        const filteredRels: Record<string, Relationship> = {};
+        for (const [rid, r] of Object.entries(tree.relationships)) {
+          if (r.fromPersonaId !== id && r.toPersonaId !== id) filteredRels[rid] = r;
+        }
+        const media = { ...tree.media };
+        if (persona) {
+          for (const mid of persona.mediaIds) {
+            const asset = media[mid];
+            if (!asset) continue;
+            const remaining = asset.personaIds.filter((pid) => pid !== id);
+            if (remaining.length === 0) {
+              orphanBlobs.push(asset.blobKey);
+              if (asset.thumbnailBlobKey) orphanBlobs.push(asset.thumbnailBlobKey);
+              delete media[mid];
+            } else {
+              media[mid] = { ...asset, personaIds: remaining };
+            }
           }
         }
+        return { ...tree, personas: rest, relationships: filteredRels, media };
+      },
+      {
+        extra: {
+          selectedPersonaId: s0.selectedPersonaId === id ? null : s0.selectedPersonaId,
+          panelPersonaId: s0.panelPersonaId === id ? null : s0.panelPersonaId,
+        },
       }
-      return {
-        tree: touch({
-          ...s.tree,
-          personas: rest,
-          relationships: filteredRels,
-          media,
-        }),
-        isDemoMode: false,
-        selectedPersonaId: s.selectedPersonaId === id ? null : s.selectedPersonaId,
-        panelPersonaId: s.panelPersonaId === id ? null : s.panelPersonaId,
-      };
-    });
+    );
     if (orphanBlobs.length) void deleteBlobs(orphanBlobs);
-    scheduleSave(get);
   },
 
   movePersona: (id, position) => {
-    set((s) => {
-      if (!s.tree || !s.tree.personas[id]) return s;
-      const updated: Persona = { ...s.tree.personas[id], position };
-      return {
-        tree: { ...s.tree, personas: { ...s.tree.personas, [id]: updated } },
-        isDemoMode: false,
-      };
-    });
-    scheduleSave(get);
+    applyMutation(
+      (tree) => {
+        const existing = tree.personas[id];
+        if (!existing) return null;
+        return { ...tree, personas: { ...tree.personas, [id]: { ...existing, position } } };
+      },
+      // Drag ticks: history is snapshotted once at drag start by the canvas;
+      // don't bump updatedAt on every frame.
+      { history: 'skip', touch: false }
+    );
   },
 
   addRelationship: (from, to, type, extra) => {
-    snapshotHistory(get, set);
     const id = uid('r');
     const ts = new Date().toISOString();
     const rel: Relationship = {
@@ -440,28 +482,19 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
       updatedAt: ts,
       ...extra,
     };
-    set((s) => {
-      if (!s.tree) return s;
-      return {
-        tree: touch({
-          ...s.tree,
-          relationships: { ...s.tree.relationships, [id]: rel },
-        }),
-        isDemoMode: false,
-      };
-    });
-    scheduleSave(get);
+    applyMutation((tree) => ({
+      ...tree,
+      relationships: { ...tree.relationships, [id]: rel },
+    }));
     return id;
   },
 
   deleteRelationship: (id) => {
-    snapshotHistory(get, set);
-    set((s) => {
-      if (!s.tree) return s;
-      const { [id]: _gone, ...rest } = s.tree.relationships;
-      return { tree: touch({ ...s.tree, relationships: rest }), isDemoMode: false };
+    applyMutation((tree) => {
+      if (!tree.relationships[id]) return null;
+      const { [id]: _gone, ...rest } = tree.relationships;
+      return { ...tree, relationships: rest };
     });
-    scheduleSave(get);
   },
 
   addMediaAsset: async (personaId, file, extra) => {
@@ -503,16 +536,17 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
       ...extra,
     };
     const canBeAvatar = kind === 'image' || kind === 'video';
-    set((s) => {
-      if (!s.tree || !s.tree.personas[personaId]) return s;
-      const persona = s.tree.personas[personaId];
-      const shouldAutoAvatar = canBeAvatar && !persona.avatarId;
-      return {
-        tree: touch({
-          ...s.tree,
-          media: { ...s.tree.media, [id]: asset },
+    // Media add isn't undoable (the blob write already happened); skip history.
+    applyMutation(
+      (tree) => {
+        const persona = tree.personas[personaId];
+        if (!persona) return null;
+        const shouldAutoAvatar = canBeAvatar && !persona.avatarId;
+        return {
+          ...tree,
+          media: { ...tree.media, [id]: asset },
           personas: {
-            ...s.tree.personas,
+            ...tree.personas,
             [personaId]: {
               ...persona,
               mediaIds: [...persona.mediaIds, id],
@@ -520,70 +554,57 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
               updatedAt: ts,
             },
           },
-        }),
-        isDemoMode: false,
-      };
-    });
-    scheduleSave(get);
+        };
+      },
+      { history: 'skip' }
+    );
     return id;
   },
 
   removeMediaAsset: async (assetId) => {
     const blobsToDelete: string[] = [];
-    set((s) => {
-      if (!s.tree) return s;
-      const asset = s.tree.media[assetId];
-      if (!asset) return s;
-      blobsToDelete.push(asset.blobKey);
-      if (asset.thumbnailBlobKey) blobsToDelete.push(asset.thumbnailBlobKey);
-      const { [assetId]: _gone, ...restMedia } = s.tree.media;
-      const personas = { ...s.tree.personas };
-      for (const pid of asset.personaIds) {
-        const p = personas[pid];
-        if (!p) continue;
-        personas[pid] = {
-          ...p,
-          mediaIds: p.mediaIds.filter((mid) => mid !== assetId),
-          avatarId: p.avatarId === assetId ? undefined : p.avatarId,
-          updatedAt: new Date().toISOString(),
-        };
-      }
-      return {
-        tree: touch({ ...s.tree, media: restMedia, personas }),
-        isDemoMode: false,
-      };
-    });
+    applyMutation(
+      (tree) => {
+        const asset = tree.media[assetId];
+        if (!asset) return null;
+        blobsToDelete.push(asset.blobKey);
+        if (asset.thumbnailBlobKey) blobsToDelete.push(asset.thumbnailBlobKey);
+        const { [assetId]: _gone, ...restMedia } = tree.media;
+        const personas = { ...tree.personas };
+        for (const pid of asset.personaIds) {
+          const p = personas[pid];
+          if (!p) continue;
+          personas[pid] = {
+            ...p,
+            mediaIds: p.mediaIds.filter((mid) => mid !== assetId),
+            avatarId: p.avatarId === assetId ? undefined : p.avatarId,
+            updatedAt: new Date().toISOString(),
+          };
+        }
+        return { ...tree, media: restMedia, personas };
+      },
+      { history: 'skip' }
+    );
     if (blobsToDelete.length) {
       await Promise.all(blobsToDelete.map((k) => deleteBlob(k)));
     }
-    scheduleSave(get);
   },
 
   setAvatar: (personaId, assetId) => {
-    snapshotHistory(get, set);
-    set((s) => {
-      if (!s.tree || !s.tree.personas[personaId]) return s;
-      const p = s.tree.personas[personaId];
+    applyMutation((tree) => {
+      const p = tree.personas[personaId];
+      if (!p) return null;
       return {
-        tree: touch({
-          ...s.tree,
-          personas: {
-            ...s.tree.personas,
-            [personaId]: {
-              ...p,
-              avatarId: assetId ?? undefined,
-              updatedAt: new Date().toISOString(),
-            },
-          },
-        }),
-        isDemoMode: false,
+        ...tree,
+        personas: {
+          ...tree.personas,
+          [personaId]: { ...p, avatarId: assetId ?? undefined, updatedAt: new Date().toISOString() },
+        },
       };
     });
-    scheduleSave(get);
   },
 
   addStory: (personaIds, title, body, extra) => {
-    snapshotHistory(get, set);
     const id = uid('s');
     const ts = new Date().toISOString();
     const story: Story = {
@@ -595,9 +616,8 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
       updatedAt: ts,
       ...extra,
     };
-    set((s) => {
-      if (!s.tree) return s;
-      const personas = { ...s.tree.personas };
+    applyMutation((tree) => {
+      const personas = { ...tree.personas };
       for (const pid of personaIds) {
         const p = personas[pid];
         if (!p) continue;
@@ -606,62 +626,50 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
           storyIds: p.storyIds.includes(id) ? p.storyIds : [...p.storyIds, id],
         };
       }
-      return {
-        tree: touch({ ...s.tree, stories: { ...s.tree.stories, [id]: story }, personas }),
-        isDemoMode: false,
-      };
+      return { ...tree, stories: { ...tree.stories, [id]: story }, personas };
     });
-    scheduleSave(get);
     return id;
   },
 
   updateStory: (id, patch) => {
-    snapshotHistory(get, set);
-    set((s) => {
-      if (!s.tree || !s.tree.stories[id]) return s;
-      const updated: Story = {
-        ...s.tree.stories[id],
-        ...patch,
-        updatedAt: new Date().toISOString(),
-      };
-      return {
-        tree: touch({ ...s.tree, stories: { ...s.tree.stories, [id]: updated } }),
-        isDemoMode: false,
-      };
-    });
-    scheduleSave(get);
+    applyMutation(
+      (tree) => {
+        const existing = tree.stories[id];
+        if (!existing) return null;
+        return {
+          ...tree,
+          stories: {
+            ...tree.stories,
+            [id]: { ...existing, ...patch, updatedAt: new Date().toISOString() },
+          },
+        };
+      },
+      { history: 'coalesce' }
+    );
   },
 
   deleteStory: (id) => {
-    snapshotHistory(get, set);
-    set((s) => {
-      if (!s.tree) return s;
-      const story = s.tree.stories[id];
-      const { [id]: _gone, ...restStories } = s.tree.stories;
-      const personas = { ...s.tree.personas };
-      if (story) {
-        for (const pid of story.personaIds) {
-          const p = personas[pid];
-          if (!p) continue;
-          personas[pid] = { ...p, storyIds: p.storyIds.filter((sid) => sid !== id) };
-        }
+    applyMutation((tree) => {
+      const story = tree.stories[id];
+      if (!story) return null;
+      const { [id]: _gone, ...restStories } = tree.stories;
+      const personas = { ...tree.personas };
+      for (const pid of story.personaIds) {
+        const p = personas[pid];
+        if (!p) continue;
+        personas[pid] = { ...p, storyIds: p.storyIds.filter((sid) => sid !== id) };
       }
-      return {
-        tree: touch({ ...s.tree, stories: restStories, personas }),
-        isDemoMode: false,
-      };
+      return { ...tree, stories: restStories, personas };
     });
-    scheduleSave(get);
   },
 
   setStoryPersonas: (id, personaIds) => {
-    snapshotHistory(get, set);
-    set((s) => {
-      if (!s.tree || !s.tree.stories[id]) return s;
-      const prev = s.tree.stories[id];
+    applyMutation((tree) => {
+      const prev = tree.stories[id];
+      if (!prev) return null;
       const removed = prev.personaIds.filter((pid) => !personaIds.includes(pid));
       const added = personaIds.filter((pid) => !prev.personaIds.includes(pid));
-      const personas = { ...s.tree.personas };
+      const personas = { ...tree.personas };
       for (const pid of removed) {
         const p = personas[pid];
         if (!p) continue;
@@ -675,59 +683,40 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
           storyIds: p.storyIds.includes(id) ? p.storyIds : [...p.storyIds, id],
         };
       }
-      const updated: Story = {
-        ...prev,
-        personaIds,
-        updatedAt: new Date().toISOString(),
-      };
-      return {
-        tree: touch({
-          ...s.tree,
-          stories: { ...s.tree.stories, [id]: updated },
-          personas,
-        }),
-        isDemoMode: false,
-      };
+      const updated: Story = { ...prev, personaIds, updatedAt: new Date().toISOString() };
+      return { ...tree, stories: { ...tree.stories, [id]: updated }, personas };
     });
-    scheduleSave(get);
   },
 
   updateRelationship: (id, patch) => {
-    snapshotHistory(get, set);
-    set((s) => {
-      if (!s.tree || !s.tree.relationships[id]) return s;
-      const updated: Relationship = {
-        ...s.tree.relationships[id],
-        ...patch,
-        updatedAt: new Date().toISOString(),
-      };
-      return {
-        tree: touch({
-          ...s.tree,
-          relationships: { ...s.tree.relationships, [id]: updated },
-        }),
-        isDemoMode: false,
-      };
-    });
-    scheduleSave(get);
+    applyMutation(
+      (tree) => {
+        const existing = tree.relationships[id];
+        if (!existing) return null;
+        return {
+          ...tree,
+          relationships: {
+            ...tree.relationships,
+            [id]: { ...existing, ...patch, updatedAt: new Date().toISOString() },
+          },
+        };
+      },
+      { history: 'coalesce' }
+    );
   },
 
   runAutoLayout: () => {
-    snapshotHistory(get, set);
-    set((s) => {
-      if (!s.tree) return s;
-      const positions = autoLayout(s.tree.personas, s.tree.relationships);
-      const personas = { ...s.tree.personas };
-      for (const [id, pos] of Object.entries(positions)) {
-        if (personas[id]) personas[id] = { ...personas[id], position: pos };
-      }
-      return {
-        tree: touch({ ...s.tree, personas }),
-        isDemoMode: false,
-        fitViewSignal: s.fitViewSignal + 1,
-      };
-    });
-    scheduleSave(get);
+    applyMutation(
+      (tree) => {
+        const positions = autoLayout(tree.personas, tree.relationships);
+        const personas = { ...tree.personas };
+        for (const [id, pos] of Object.entries(positions)) {
+          if (personas[id]) personas[id] = { ...personas[id], position: pos };
+        }
+        return { ...tree, personas };
+      },
+      { extra: { fitViewSignal: get().fitViewSignal + 1 } }
+    );
   },
 
   replaceTree: async (tree) => {
@@ -753,9 +742,10 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
     await get().refreshTreeList();
   },
 
-  pushHistory: () => snapshotHistory(get, set),
+  pushHistory: () => snapshot(),
 
   undo: () => {
+    coalescing = false;
     const s = get();
     if (s.past.length === 0 || !s.tree) return;
     const prev = s.past[s.past.length - 1];
@@ -769,6 +759,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
   },
 
   redo: () => {
+    coalescing = false;
     const s = get();
     if (s.future.length === 0 || !s.tree) return;
     const next = s.future[s.future.length - 1];
@@ -816,7 +807,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
     const current = get().tree;
     if (current?.id === id) {
       // Active tree — go through the store so undo etc. behave correctly.
-      snapshotHistory(get, set);
+      snapshot();
       set({
         tree: touch({ ...current, name: trimmed }),
       });
@@ -875,4 +866,5 @@ export const useTreeStore = create<State & Actions>()((set, get) => ({
     const t = get().tree;
     return t ? JSON.stringify(t, null, 2) : '';
   },
-}));
+  };
+});
