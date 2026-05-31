@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useTreeStore } from '../store/treeStore';
-import type { PartialDate, Persona } from '../types';
+import type { Persona } from '../types';
 import { MediaGallery } from './MediaGallery';
 import { StoryList } from './StoryList';
 import { RelationsList } from './RelationsList';
 import { Timeline } from './Timeline';
+import { PartialDateInput } from './PartialDateInput';
 
 type Tab = 'profile' | 'media' | 'stories' | 'relations' | 'timeline';
 
@@ -15,18 +16,6 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'relations', label: 'Связи' },
   { id: 'timeline', label: 'Хронология' },
 ];
-
-function dateToInput(d?: PartialDate): string {
-  if (!d?.year) return '';
-  const m = (d.month ?? 1).toString().padStart(2, '0');
-  const day = (d.day ?? 1).toString().padStart(2, '0');
-  return `${d.year}-${m}-${day}`;
-}
-function inputToDate(v: string): PartialDate | undefined {
-  if (!v) return undefined;
-  const [y, m, d] = v.split('-').map(Number);
-  return { year: y, month: m, day: d };
-}
 
 export function PersonPanel() {
   const panelId = useTreeStore((s) => s.panelPersonaId);
@@ -153,24 +142,18 @@ function ProfileTab({
         </select>
       </Field>
 
-      <div className="grid grid-cols-2 gap-2.5">
-        <Field label="Родился">
-          <input
-            type="date"
-            value={dateToInput(persona.birthDate)}
-            onChange={(e) => commit({ birthDate: inputToDate(e.target.value) })}
-            className="field-input"
-          />
-        </Field>
-        <Field label="Умер">
-          <input
-            type="date"
-            value={dateToInput(persona.deathDate)}
-            onChange={(e) => commit({ deathDate: inputToDate(e.target.value) })}
-            className="field-input"
-          />
-        </Field>
-      </div>
+      <Field label="Родился">
+        <PartialDateInput
+          value={persona.birthDate}
+          onChange={(d) => commit({ birthDate: d })}
+        />
+      </Field>
+      <Field label="Умер">
+        <PartialDateInput
+          value={persona.deathDate}
+          onChange={(d) => commit({ deathDate: d })}
+        />
+      </Field>
 
       <Field label="Место рождения">
         <input

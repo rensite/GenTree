@@ -1,5 +1,6 @@
 import { useTreeStore } from '../store/treeStore';
-import type { PartialDate, Relationship, RelationshipType } from '../types';
+import type { Relationship, RelationshipType } from '../types';
+import { PartialDateInput } from './PartialDateInput';
 
 const TYPE_LABEL: Record<RelationshipType, string> = {
   partner: 'Партнёрство / брак',
@@ -7,18 +8,6 @@ const TYPE_LABEL: Record<RelationshipType, string> = {
   sibling: 'Брат / сестра',
   custom: 'Кастомная связь',
 };
-
-function dateToInput(d?: PartialDate): string {
-  if (!d?.year) return '';
-  const m = (d.month ?? 1).toString().padStart(2, '0');
-  const day = (d.day ?? 1).toString().padStart(2, '0');
-  return `${d.year}-${m}-${day}`;
-}
-function inputToDate(v: string): PartialDate | undefined {
-  if (!v) return undefined;
-  const [y, m, d] = v.split('-').map(Number);
-  return { year: y, month: m, day: d };
-}
 
 export function EdgePanel() {
   const edgeId = useTreeStore((s) => s.panelEdgeId);
@@ -110,24 +99,15 @@ export function EdgePanel() {
                 <option value="engagement">помолвка</option>
               </select>
             </Field>
-            <div className="grid grid-cols-2 gap-2.5">
-              <Field label="Начало">
-                <input
-                  type="date"
-                  value={dateToInput(rel.startDate)}
-                  onChange={(e) => commit({ startDate: inputToDate(e.target.value) })}
-                  className="field-input"
-                />
-              </Field>
-              <Field label="Конец">
-                <input
-                  type="date"
-                  value={dateToInput(rel.endDate)}
-                  onChange={(e) => commit({ endDate: inputToDate(e.target.value) })}
-                  className="field-input"
-                />
-              </Field>
-            </div>
+            <Field label="Начало">
+              <PartialDateInput
+                value={rel.startDate}
+                onChange={(d) => commit({ startDate: d })}
+              />
+            </Field>
+            <Field label="Конец">
+              <PartialDateInput value={rel.endDate} onChange={(d) => commit({ endDate: d })} />
+            </Field>
             <Field label="Причина окончания">
               <select
                 value={rel.endReason ?? ''}
