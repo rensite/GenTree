@@ -9,6 +9,8 @@ export function useMediaBlob(blobKey: string | undefined | null): string | null 
     let createdUrl: string | null = null;
 
     if (!blobKey) {
+      // Resetting the resource URL on key change is the point of this effect.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setUrl(null);
       return;
     }

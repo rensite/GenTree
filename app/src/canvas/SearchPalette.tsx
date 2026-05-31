@@ -15,9 +15,12 @@ export function SearchPalette() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    // Reset the search buffer and focus the input each time the palette opens.
     if (open) {
+      /* eslint-disable react-hooks/set-state-in-effect */
       setQuery('');
       setActiveIdx(0);
+      /* eslint-enable react-hooks/set-state-in-effect */
       setTimeout(() => inputRef.current?.focus(), 0);
     }
   }, [open]);

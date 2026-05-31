@@ -39,8 +39,13 @@ export function PersonPanel() {
   const [local, setLocal] = useState<Persona | null>(persona);
   const [tab, setTab] = useState<Tab>('profile');
 
+  // Keep the editable buffer in sync with external changes to the persona
+  // (undo/redo, edits elsewhere), and reset to the Profile tab when the panel
+  // switches to a different persona. Both are intentional state syncs.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => setLocal(persona), [persona]);
   useEffect(() => setTab('profile'), [panelId]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   if (!persona || !local) {
     return (
