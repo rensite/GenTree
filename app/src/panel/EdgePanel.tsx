@@ -1,6 +1,7 @@
 import { useTreeStore } from '../store/treeStore';
 import type { Relationship, RelationshipType } from '../types';
 import { PartialDateInput } from './PartialDateInput';
+import { confirmDialog } from '../ui/dialog';
 
 const TYPE_LABEL: Record<RelationshipType, string> = {
   partner: 'Партнёрство / брак',
@@ -155,8 +156,8 @@ export function EdgePanel() {
 
         <div className="pt-3 mt-3 border-t border-line">
           <button
-            onClick={() => {
-              if (confirm('Удалить связь?')) {
+            onClick={async () => {
+              if (await confirmDialog({ message: 'Удалить связь?', danger: true, confirmLabel: 'Удалить' })) {
                 deleteRel(rel.id);
                 close(null);
               }

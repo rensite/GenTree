@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTreeStore } from '../store/treeStore';
 import { renderMarkdown } from '../lib/markdown';
 import { extractMentionedPersonaIds } from '../lib/mentions';
+import { confirmDialog } from '../ui/dialog';
 import type { Story } from '../types';
 
 export function StoryList({ personaId }: { personaId: string }) {
@@ -63,8 +64,8 @@ export function StoryList({ personaId }: { personaId: string }) {
               }
             }
           }}
-          onDelete={() => {
-            if (confirm(`Удалить историю «${story.title}»?`)) {
+          onDelete={async () => {
+            if (await confirmDialog({ message: `Удалить историю «${story.title}»?`, danger: true, confirmLabel: 'Удалить' })) {
               deleteStory(story.id);
               if (editingId === story.id) setEditingId(null);
             }

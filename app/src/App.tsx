@@ -3,6 +3,7 @@ import { Canvas } from './canvas/Canvas';
 import { PersonPanel } from './panel/PersonPanel';
 import { EdgePanel } from './panel/EdgePanel';
 import { Toolbar } from './Toolbar';
+import { DialogHost } from './ui/DialogHost';
 import { useTreeStore } from './store/treeStore';
 
 if (typeof window !== 'undefined') {
@@ -71,6 +72,7 @@ export default function App() {
       <Canvas />
       <PersonPanel />
       <EdgePanel />
+      <DialogHost />
     </div>
   );
 }

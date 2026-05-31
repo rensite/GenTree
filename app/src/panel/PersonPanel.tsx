@@ -6,6 +6,7 @@ import { StoryList } from './StoryList';
 import { RelationsList } from './RelationsList';
 import { Timeline } from './Timeline';
 import { PartialDateInput } from './PartialDateInput';
+import { confirmDialog } from '../ui/dialog';
 
 type Tab = 'profile' | 'media' | 'stories' | 'relations' | 'timeline';
 
@@ -82,8 +83,9 @@ export function PersonPanel() {
       </nav>
 
       <div className="p-5 overflow-y-auto flex-1">
-        {tab === 'profile' && <ProfileTab persona={local} commit={commit} onDelete={() => {
-          if (confirm(`Удалить ${local.firstName}?`)) remove(local.id);
+        {tab === 'profile' && <ProfileTab persona={local} commit={commit} onDelete={async () => {
+          if (await confirmDialog({ message: `Удалить ${local.firstName}?`, danger: true, confirmLabel: 'Удалить' }))
+            remove(local.id);
         }} />}
         {tab === 'media' && <MediaTab personaId={local.id} />}
         {tab === 'stories' && <StoryList personaId={local.id} />}

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useTreeStore } from '../store/treeStore';
+import { confirmDialog } from '../ui/dialog';
 import type { PartialDate, Relationship, RelationshipType } from '../types';
 
 const TYPE_LABEL: Record<RelationshipType, string> = {
@@ -64,8 +65,9 @@ export function RelationsList({ personaId }: { personaId: string }) {
             roleHint={role}
             onOpenOther={() => openPanel(otherId)}
             onUpdate={(patch) => updateRelationship(r.id, patch)}
-            onDelete={() => {
-              if (confirm('Удалить связь?')) deleteRelationship(r.id);
+            onDelete={async () => {
+              if (await confirmDialog({ message: 'Удалить связь?', danger: true, confirmLabel: 'Удалить' }))
+                deleteRelationship(r.id);
             }}
           />
         );

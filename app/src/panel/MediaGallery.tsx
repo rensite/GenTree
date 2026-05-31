@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useTreeStore } from '../store/treeStore';
 import { useMediaBlob } from '../lib/useMediaBlob';
 import { MediaLightbox } from './MediaLightbox';
+import { confirmDialog } from '../ui/dialog';
 import type { MediaAsset } from '../types';
 
 export function MediaGallery({ personaId }: { personaId: string }) {
@@ -29,7 +30,7 @@ export function MediaGallery({ personaId }: { personaId: string }) {
     try {
       for (const file of list) {
         if (file.size > 100 * 1024 * 1024) {
-          if (!confirm(`Файл ${file.name} больше 100 МБ. Всё равно загрузить?`)) continue;
+          if (!(await confirmDialog(`Файл ${file.name} больше 100 МБ. Всё равно загрузить?`))) continue;
         }
         await addMediaAsset(personaId, file);
       }
@@ -95,8 +96,9 @@ export function MediaGallery({ personaId }: { personaId: string }) {
               isAvatar={persona.avatarId === a.id}
               onOpen={() => setLightboxAsset(a)}
               onSetAvatar={() => setAvatar(personaId, persona.avatarId === a.id ? null : a.id)}
-              onRemove={() => {
-                if (confirm(`Удалить ${a.fileName}?`)) void removeMediaAsset(a.id);
+              onRemove={async () => {
+                if (await confirmDialog({ message: `Удалить ${a.fileName}?`, danger: true, confirmLabel: 'Удалить' }))
+                  void removeMediaAsset(a.id);
               }}
             />
           ))}

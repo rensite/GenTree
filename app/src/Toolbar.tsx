@@ -3,6 +3,7 @@ import { useTreeStore } from './store/treeStore';
 import { exportGentree, importGentree } from './export/gentree';
 import { mapGedcomToTree, type ImportReport } from './import/gedcom-mapper';
 import { ImportReportModal } from './modals/ImportReportModal';
+import { confirmDialog, toast } from './ui/dialog';
 import type { Tree } from './types';
 
 export function Toolbar() {
@@ -59,9 +60,10 @@ export function Toolbar() {
     openPanel(id);
   };
 
-  const onDelete = () => {
+  const onDelete = async () => {
     if (!selectedId) return;
-    if (confirm('Удалить выбранную персону?')) deletePersona(selectedId);
+    if (await confirmDialog({ message: 'Удалить выбранную персону?', danger: true, confirmLabel: 'Удалить' }))
+      deletePersona(selectedId);
   };
 
   const downloadBlob = (blob: Blob, filename: string) => {
@@ -100,7 +102,7 @@ export function Toolbar() {
         await replaceTree(imported);
       }
     } catch (err) {
-      alert(`Не удалось импортировать: ${(err as Error).message}`);
+      toast(`Не удалось импортировать: ${(err as Error).message}`, 'error');
     }
   };
 
@@ -210,12 +212,15 @@ export function Toolbar() {
                       ✎
                     </button>
                     <button
-                      onClick={(e) => {
+                      onClick={async (e) => {
                         e.stopPropagation();
                         if (
-                          confirm(
-                            `Удалить древо «${entry.name}»? Это удалит ${entry.personaCount} персон и все вложенные медиа. Действие не отменяется.`
-                          )
+                          await confirmDialog({
+                            title: 'Удалить древо?',
+                            message: `«${entry.name}» — будет удалено ${entry.personaCount} персон и все вложенные медиа. Действие не отменяется.`,
+                            danger: true,
+                            confirmLabel: 'Удалить',
+                          })
                         ) {
                           void deleteTree(entry.id);
                         }
