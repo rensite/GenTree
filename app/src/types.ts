@@ -1,112 +1,157 @@
-export type PartialDate = {
-  year?: number;
-  month?: number;
-  day?: number;
-  approximate?: boolean;
-  qualifier?: 'before' | 'after' | 'about' | 'between';
-  endYear?: number;
-};
+import { z } from 'zod';
 
-export type Gender = 'male' | 'female' | 'other' | 'unknown';
+// The zod schemas below are the single source of truth: every TS type in this
+// file is inferred from its schema (see the `z.infer` exports at the bottom),
+// so the runtime validators used at trust boundaries (import, GEDCOM mapping,
+// IndexedDB load) can never drift from the compile-time types.
 
-export type Persona = {
-  id: string;
-  firstName: string;
-  lastName?: string;
-  maidenName?: string;
-  nicknames?: string[];
+export const PartialDateSchema = z.object({
+  year: z.number().optional(),
+  month: z.number().optional(),
+  day: z.number().optional(),
+  approximate: z.boolean().optional(),
+  qualifier: z.enum(['before', 'after', 'about', 'between']).optional(),
+  endYear: z.number().optional(),
+});
 
-  gender?: Gender;
-  birthDate?: PartialDate;
-  deathDate?: PartialDate;
-  birthPlace?: string;
-  deathPlace?: string;
-  isLiving?: boolean;
+export const GenderSchema = z.enum(['male', 'female', 'other', 'unknown']);
 
-  bio?: string;
-  occupation?: string;
+export const PositionSchema = z.object({ x: z.number(), y: z.number() });
 
-  avatarId?: string;
-  mediaIds: string[];
-  storyIds: string[];
+export const PersonaSchema = z.object({
+  id: z.string(),
+  firstName: z.string(),
+  lastName: z.string().optional(),
+  maidenName: z.string().optional(),
+  nicknames: z.array(z.string()).optional(),
 
-  position: { x: number; y: number };
-  tags?: string[];
+  gender: GenderSchema.optional(),
+  birthDate: PartialDateSchema.optional(),
+  deathDate: PartialDateSchema.optional(),
+  birthPlace: z.string().optional(),
+  deathPlace: z.string().optional(),
+  isLiving: z.boolean().optional(),
 
-  createdAt: string;
-  updatedAt: string;
-};
+  bio: z.string().optional(),
+  occupation: z.string().optional(),
 
-export type RelationshipType = 'parent-child' | 'partner' | 'sibling' | 'custom';
+  avatarId: z.string().optional(),
+  mediaIds: z.array(z.string()),
+  storyIds: z.array(z.string()),
 
-export type Relationship = {
-  id: string;
-  type: RelationshipType;
-  fromPersonaId: string;
-  toPersonaId: string;
+  position: PositionSchema,
+  tags: z.array(z.string()).optional(),
 
-  parentRole?: 'biological' | 'adoptive' | 'step' | 'foster';
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
 
-  unionType?: 'marriage' | 'partnership' | 'engagement';
-  startDate?: PartialDate;
-  endDate?: PartialDate;
-  endReason?: 'divorce' | 'death' | 'separation' | null;
+export const RelationshipTypeSchema = z.enum(['parent-child', 'partner', 'sibling', 'custom']);
 
-  customLabel?: string;
-  notes?: string;
-  mediaIds?: string[];
-  storyIds?: string[];
+export const RelationshipSchema = z.object({
+  id: z.string(),
+  type: RelationshipTypeSchema,
+  fromPersonaId: z.string(),
+  toPersonaId: z.string(),
 
-  createdAt: string;
-  updatedAt: string;
-};
+  parentRole: z.enum(['biological', 'adoptive', 'step', 'foster']).optional(),
 
-export type MediaAsset = {
-  id: string;
-  kind: 'image' | 'video' | 'audio' | 'document' | 'text';
-  fileName: string;
-  mimeType: string;
-  sizeBytes: number;
-  blobKey: string;
-  thumbnailBlobKey?: string;
-  title?: string;
-  description?: string;
-  takenAt?: PartialDate;
-  location?: string;
-  personaIds: string[];
-  metadata?: Record<string, unknown>;
-  createdAt: string;
-};
+  unionType: z.enum(['marriage', 'partnership', 'engagement']).optional(),
+  startDate: PartialDateSchema.optional(),
+  endDate: PartialDateSchema.optional(),
+  endReason: z.enum(['divorce', 'death', 'separation']).nullable().optional(),
 
-export type Story = {
-  id: string;
-  title: string;
-  body: string;
-  authorPersonaId?: string;
-  recordedAt?: PartialDate;
-  eventDate?: PartialDate;
-  personaIds: string[];
-  relationshipIds?: string[];
-  mediaIds?: string[];
-  tags?: string[];
-  createdAt: string;
-  updatedAt: string;
-};
+  customLabel: z.string().optional(),
+  notes: z.string().optional(),
+  mediaIds: z.array(z.string()).optional(),
+  storyIds: z.array(z.string()).optional(),
 
-export type Tree = {
-  id: string;
-  name: string;
-  description?: string;
-  personas: Record<string, Persona>;
-  relationships: Record<string, Relationship>;
-  media: Record<string, MediaAsset>;
-  stories: Record<string, Story>;
-  canvas: {
-    viewport: { x: number; y: number; zoom: number };
-  };
-  schemaVersion: number;
-  createdAt: string;
-  updatedAt: string;
-};
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export const MediaAssetSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['image', 'video', 'audio', 'document', 'text']),
+  fileName: z.string(),
+  mimeType: z.string(),
+  sizeBytes: z.number(),
+  blobKey: z.string(),
+  thumbnailBlobKey: z.string().optional(),
+  title: z.string().optional(),
+  description: z.string().optional(),
+  takenAt: PartialDateSchema.optional(),
+  location: z.string().optional(),
+  personaIds: z.array(z.string()),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+  createdAt: z.string(),
+});
+
+export const StorySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  body: z.string(),
+  authorPersonaId: z.string().optional(),
+  recordedAt: PartialDateSchema.optional(),
+  eventDate: PartialDateSchema.optional(),
+  personaIds: z.array(z.string()),
+  relationshipIds: z.array(z.string()).optional(),
+  mediaIds: z.array(z.string()).optional(),
+  tags: z.array(z.string()).optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export const TreeSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+  personas: z.record(z.string(), PersonaSchema),
+  relationships: z.record(z.string(), RelationshipSchema),
+  media: z.record(z.string(), MediaAssetSchema),
+  stories: z.record(z.string(), StorySchema),
+  canvas: z.object({
+    viewport: z.object({ x: z.number(), y: z.number(), zoom: z.number() }),
+  }),
+  schemaVersion: z.number(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export type PartialDate = z.infer<typeof PartialDateSchema>;
+export type Gender = z.infer<typeof GenderSchema>;
+export type Persona = z.infer<typeof PersonaSchema>;
+export type RelationshipType = z.infer<typeof RelationshipTypeSchema>;
+export type Relationship = z.infer<typeof RelationshipSchema>;
+export type MediaAsset = z.infer<typeof MediaAssetSchema>;
+export type Story = z.infer<typeof StorySchema>;
+export type Tree = z.infer<typeof TreeSchema>;
 
 export const SCHEMA_VERSION = 1;
+
+/** Compact, human-readable summary of the first few validation issues. */
+function formatTreeIssues(error: z.ZodError): string {
+  return error.issues
+    .slice(0, 5)
+    .map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`)
+    .join('; ');
+}
+
+/**
+ * Validate untrusted data against the tree schema. Throws a readable error on
+ * failure. Use at every trust boundary where a Tree enters the app from outside
+ * the live store (file import, GEDCOM mapping output).
+ */
+export function parseTree(data: unknown): Tree {
+  const result = TreeSchema.safeParse(data);
+  if (!result.success) {
+    throw new Error(`Некорректная структура древа: ${formatTreeIssues(result.error)}`);
+  }
+  return result.data;
+}
+
+/** Non-throwing variant for best-effort recovery (e.g. loading from IndexedDB). */
+export function safeParseTree(data: unknown): Tree | null {
+  const result = TreeSchema.safeParse(data);
+  return result.success ? result.data : null;
+}

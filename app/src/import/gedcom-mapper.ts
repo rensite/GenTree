@@ -1,5 +1,5 @@
 import type { Persona, Relationship, Story, Tree } from '../types';
-import { SCHEMA_VERSION } from '../types';
+import { parseTree, SCHEMA_VERSION } from '../types';
 import { parseGedcomDate } from './gedcom-date';
 import {
   childrenOfType,
@@ -227,5 +227,7 @@ export function mapGedcomToTree(text: string): {
     updatedAt: ts,
   };
 
-  return { tree, report };
+  // Validate our own mapper output before it can reach the store — guards
+  // against a malformed GEDCOM producing a structurally broken tree.
+  return { tree: parseTree(tree), report };
 }

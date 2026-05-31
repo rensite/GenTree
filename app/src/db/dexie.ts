@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { Tree } from '../types';
+import { safeParseTree } from '../types';
 
 type TreeRow = { id: string; tree: Tree };
 type MediaRow = { blobKey: string; blob: Blob };
@@ -56,12 +57,24 @@ export function setActiveTreeId(id: string | null): void {
 
 export async function listTrees(): Promise<Tree[]> {
   const rows = await db.trees.toArray();
-  return rows.map((r) => r.tree).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+  const valid: Tree[] = [];
+  for (const r of rows) {
+    const tree = safeParseTree(r.tree);
+    if (tree) valid.push(tree);
+    else console.error('Пропущено повреждённое древо в хранилище:', r.id);
+  }
+  return valid.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
 }
 
 export async function loadTreeById(id: string): Promise<Tree | null> {
   const row = await db.trees.get(id);
-  return row?.tree ?? null;
+  if (!row) return null;
+  const tree = safeParseTree(row.tree);
+  if (!tree) {
+    console.error('Древо в хранилище повреждено и не может быть загружено:', id);
+    return null;
+  }
+  return tree;
 }
 
 export async function saveTree(tree: Tree): Promise<void> {

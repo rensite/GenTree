@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import { getBlob, putBlob } from '../db/media';
 import type { Tree } from '../types';
-import { SCHEMA_VERSION } from '../types';
+import { parseTree, SCHEMA_VERSION } from '../types';
 
 const TREE_FILENAME = 'tree.json';
 
@@ -49,10 +49,21 @@ export async function importGentree(file: File | Blob): Promise<Tree> {
   const treeFile = zip.file(TREE_FILENAME);
   if (!treeFile) throw new Error('tree.json не найден в архиве');
   const json = await treeFile.async('string');
-  const tree = JSON.parse(json) as Tree;
-  if (tree.schemaVersion && tree.schemaVersion > SCHEMA_VERSION) {
-    throw new Error(`Версия схемы ${tree.schemaVersion} новее поддерживаемой (${SCHEMA_VERSION})`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    throw new Error('tree.json повреждён: не удалось разобрать JSON');
   }
+  // Check the schema version on the raw object first so a newer-but-differently
+  // shaped file fails with a clear "too new" message rather than a structural one.
+  const rawVersion = (raw as { schemaVersion?: unknown }).schemaVersion;
+  if (typeof rawVersion === 'number' && rawVersion > SCHEMA_VERSION) {
+    throw new Error(`Версия схемы ${rawVersion} новее поддерживаемой (${SCHEMA_VERSION})`);
+  }
+  // parseTree throws a readable error if the structure is invalid, so a
+  // malformed archive can never corrupt the live store.
+  const tree = parseTree(raw);
 
   for (const asset of Object.values(tree.media)) {
     const mediaFile = zip.file(new RegExp(`^media/${asset.id}\\.[^/]+$`))[0];
