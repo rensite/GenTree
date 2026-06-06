@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
 import { useTreeStore } from './store/treeStore';
-import { exportGentree, importGentree } from './export/gentree';
-import { mapGedcomToTree, type ImportReport } from './import/gedcom-mapper';
 import { ImportReportModal } from './modals/ImportReportModal';
 import { confirmDialog, toast } from './ui/dialog';
 import type { Tree } from './types';
+// `ImportReport` is only used for typing local state — `import type` keeps the
+// mapper module out of the initial bundle (it's loaded on demand below).
+import type { ImportReport } from './import/gedcom-mapper';
 
 export function Toolbar() {
   const tree = useTreeStore((s) => s.tree);
@@ -83,6 +84,8 @@ export function Toolbar() {
 
   const onExportGentree = async () => {
     if (!tree) return;
+    // Lazy: jszip (~95 kB) is only fetched when the user actually exports.
+    const { exportGentree } = await import('./export/gentree');
     const blob = await exportGentree(tree);
     downloadBlob(blob, `${tree.name || 'tree'}.gentree`);
     setOpenMenu(null);
@@ -95,9 +98,13 @@ export function Toolbar() {
     try {
       if (lower.endsWith('.ged') || file.type === 'text/x-gedcom') {
         const text = await file.text();
+        // Lazy: parse-gedcom + mapper only loaded for .ged files.
+        const { mapGedcomToTree } = await import('./import/gedcom-mapper');
         const result = mapGedcomToTree(text);
         setPendingImport(result);
       } else {
+        // Lazy: jszip only loaded for .gentree/.zip imports.
+        const { importGentree } = await import('./export/gentree');
         const imported = await importGentree(file);
         await replaceTree(imported);
       }

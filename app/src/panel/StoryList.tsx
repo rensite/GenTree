@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTreeStore } from '../store/treeStore';
 import { renderMarkdown } from '../lib/markdown';
 import { extractMentionedPersonaIds } from '../lib/mentions';
 import { confirmDialog } from '../ui/dialog';
-import type { Story } from '../types';
+import type { Persona, Story } from '../types';
 
 export function StoryList({ personaId }: { personaId: string }) {
   const tree = useTreeStore((s) => s.tree);
@@ -77,6 +77,37 @@ export function StoryList({ personaId }: { personaId: string }) {
   );
 }
 
+// Render markdown asynchronously so we can lazy-load `marked`. Returns the
+// last successfully-rendered HTML so the UI doesn't flicker between renders.
+function useRenderedMarkdown(body: string, personas: Record<string, Persona>): string {
+  const [html, setHtml] = useState<string>('');
+  useEffect(() => {
+    let cancelled = false;
+    renderMarkdown(body, personas).then((out) => {
+      if (!cancelled) setHtml(out);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [body, personas]);
+  return html;
+}
+
+// Intercept clicks on persona-link anchors and route them through the panel.
+function handlePersonaLinkClick(
+  e: React.MouseEvent<HTMLDivElement>,
+  onPersonaClick: (id: string) => void
+) {
+  const target = e.target as HTMLElement;
+  if (target.tagName !== 'A') return;
+  const href = (target as HTMLAnchorElement).getAttribute('href') ?? '';
+  const match = href.match(/^#persona-(.+)$/);
+  if (match) {
+    e.preventDefault();
+    onPersonaClick(match[1]);
+  }
+}
+
 function StoryCard({
   story,
   editing,
@@ -95,9 +126,8 @@ function StoryCard({
   onPersonaClick: (id: string) => void;
 }) {
   const tree = useTreeStore((s) => s.tree);
+  const html = useRenderedMarkdown(story.body || '_(пусто)_', tree?.personas ?? {});
   if (!tree) return null;
-
-  const html = renderMarkdown(story.body || '_(пусто)_', tree.personas);
 
   return (
     <div className="border border-line rounded-card overflow-hidden">
@@ -156,34 +186,14 @@ function StoryCard({
           />
           <div
             className="text-sm prose-content border-t border-line pt-2"
-            onClick={(e) => {
-              const target = e.target as HTMLElement;
-              if (target.tagName === 'A') {
-                const href = (target as HTMLAnchorElement).getAttribute('href') ?? '';
-                const match = href.match(/^#persona-(.+)$/);
-                if (match) {
-                  e.preventDefault();
-                  onPersonaClick(match[1]);
-                }
-              }
-            }}
+            onClick={(e) => handlePersonaLinkClick(e, onPersonaClick)}
             dangerouslySetInnerHTML={{ __html: html }}
           />
         </div>
       ) : (
         <div
           className="p-3 text-sm prose-content"
-          onClick={(e) => {
-            const target = e.target as HTMLElement;
-            if (target.tagName === 'A') {
-              const href = (target as HTMLAnchorElement).getAttribute('href') ?? '';
-              const match = href.match(/^#persona-(.+)$/);
-              if (match) {
-                e.preventDefault();
-                onPersonaClick(match[1]);
-              }
-            }
-          }}
+          onClick={(e) => handlePersonaLinkClick(e, onPersonaClick)}
           dangerouslySetInnerHTML={{ __html: html }}
         />
       )}
