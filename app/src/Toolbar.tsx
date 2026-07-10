@@ -23,6 +23,9 @@ export function Toolbar() {
   const setSearchOpen = useTreeStore((s) => s.setSearchOpen);
   const filters = useTreeStore((s) => s.filters);
   const setFilters = useTreeStore((s) => s.setFilters);
+  const bloodlineMode = useTreeStore((s) => s.bloodlineMode);
+  const setBloodlineMode = useTreeStore((s) => s.setBloodlineMode);
+  const requestExportPng = useTreeStore((s) => s.requestExportPng);
   const replaceTree = useTreeStore((s) => s.replaceTree);
   const runAutoLayoutAction = useTreeStore((s) => s.runAutoLayout);
   const undo = useTreeStore((s) => s.undo);
@@ -287,6 +290,13 @@ export function Toolbar() {
         Удалить
       </Btn>
       <Btn onClick={runAutoLayout}>Авто-раскладка</Btn>
+      <Btn
+        onClick={() => setBloodlineMode(!bloodlineMode)}
+        active={bloodlineMode}
+        title="Подсветить предков и потомков выбранной персоны, затемнив остальных"
+      >
+        🩸 Линия рода
+      </Btn>
 
       <div className="relative">
         <Btn onClick={() => setOpenMenu(openMenu === 'filters' ? null : 'filters')}>
@@ -355,6 +365,15 @@ export function Toolbar() {
             >
               JSON (только метаданные)
             </button>
+            <button
+              onClick={() => {
+                requestExportPng();
+                setOpenMenu(null);
+              }}
+              className="block w-full text-left px-3 py-1.5 hover:bg-bg rounded"
+            >
+              PNG-постер (всё древо)
+            </button>
           </div>
         )}
       </div>
@@ -387,12 +406,14 @@ function Btn({
   onClick,
   disabled,
   danger,
+  active,
   title,
 }: {
   children: React.ReactNode;
   onClick?: () => void;
   disabled?: boolean;
   danger?: boolean;
+  active?: boolean;
   title?: string;
 }) {
   return (
@@ -400,9 +421,11 @@ function Btn({
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className={`bg-panel border border-line rounded-card px-3 py-2 text-[13px] shadow-soft hover:bg-white active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed ${
-        danger ? 'text-danger' : 'text-ink'
-      }`}
+      className={`border rounded-card px-3 py-2 text-[13px] shadow-soft active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed ${
+        active
+          ? 'bg-accent-soft border-accent/40 text-accent'
+          : 'bg-panel border-line hover:bg-white'
+      } ${danger ? 'text-danger' : active ? '' : 'text-ink'}`}
     >
       {children}
     </button>
