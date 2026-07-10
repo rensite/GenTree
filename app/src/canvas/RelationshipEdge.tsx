@@ -33,7 +33,7 @@ export function RelationshipEdge(props: EdgeProps<RelationshipRfEdge>) {
   let autoLabel = '';
 
   if (r?.type === 'partner') {
-    style.stroke = '#c0504d';
+    style.stroke = 'rgb(var(--c-marriage))';
     style.strokeWidth = 2;
     const isMarriage = r.unionType === 'marriage' || !r.unionType;
     if (isMarriage) {
@@ -45,7 +45,7 @@ export function RelationshipEdge(props: EdgeProps<RelationshipRfEdge>) {
       autoLabel = autoLabel ? `${autoLabel} · развод` : 'развод';
     }
   } else if (r?.type === 'parent-child') {
-    style.stroke = '#5a5e6b';
+    style.stroke = 'var(--edge-parent)';
     if (r.parentRole === 'adoptive' || r.parentRole === 'foster') {
       style.strokeDasharray = '6 4';
       autoLabel = r.parentRole === 'adoptive' ? 'приёмный' : 'воспитатель';
@@ -54,16 +54,16 @@ export function RelationshipEdge(props: EdgeProps<RelationshipRfEdge>) {
       autoLabel = 'отчим/мачеха';
     }
   } else if (r?.type === 'custom') {
-    style.stroke = '#2b6cb0';
+    style.stroke = 'rgb(var(--c-accent))';
     style.strokeDasharray = '2 4';
     autoLabel = 'связь';
   } else if (r?.type === 'sibling') {
-    style.stroke = '#cbd5e1';
+    style.stroke = 'var(--edge-sibling)';
     style.strokeWidth = 1;
   }
 
   if (selected) {
-    style.stroke = '#2b6cb0';
+    style.stroke = 'rgb(var(--c-accent))';
     style.strokeWidth = (style.strokeWidth as number) + 1;
   }
 
@@ -97,7 +97,7 @@ export function RelationshipEdge(props: EdgeProps<RelationshipRfEdge>) {
                 onCancel={() => setEditingEdge(null)}
               />
             ) : (
-              <span className="bg-white border border-line rounded px-1.5 py-px text-[11px] text-muted shadow-soft cursor-pointer">
+              <span className="bg-panel border border-line rounded px-1.5 py-px text-[11px] text-muted shadow-soft cursor-pointer">
                 {label}
               </span>
             )}
@@ -143,7 +143,7 @@ function EdgeLabelInput({
       }}
       onBlur={() => onCommit(value.trim())}
       placeholder={placeholder}
-      className="bg-white border border-accent rounded px-1.5 py-0.5 text-[11px] text-ink shadow-soft min-w-[120px] focus:outline-none"
+      className="bg-panel border border-accent rounded px-1.5 py-0.5 text-[11px] text-ink shadow-soft min-w-[120px] focus:outline-none"
     />
   );
 }

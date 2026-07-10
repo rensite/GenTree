@@ -5,7 +5,7 @@ import { fromFields, toFields, type PartialDateFields } from '../lib/partialDate
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 
 const cls =
-  'border border-line rounded-lg px-2 py-1.5 text-sm bg-white focus:outline-none focus:border-accent';
+  'border border-line rounded-lg px-2 py-1.5 text-sm bg-panel focus:outline-none focus:border-accent';
 
 /**
  * Editor for a {@link PartialDate}: supports year-only, month/day precision,

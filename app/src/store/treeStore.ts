@@ -14,6 +14,7 @@ import { deleteBlob, deleteBlobs, newBlobKey, putBlob } from '../db/media';
 import { generateThumbnail } from '../lib/thumbnail';
 import { makeDemoTree } from '../welcome/demoTree';
 import { generateDemoPortrait } from '../welcome/portrait';
+import { applyTheme, loadTheme, type ThemeId } from '../theme';
 
 const uid = (prefix: string) =>
   `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -41,6 +42,8 @@ type State = {
   loaded: boolean;
   searchOpen: boolean;
   filters: Filters;
+  /** Visual theme; persisted in localStorage and stamped on <html> (see theme.ts). */
+  theme: ThemeId;
   fitViewSignal: number;
   focusPersonaSignal: number;
   focusPersonaId: string | null;
@@ -125,6 +128,7 @@ type Actions = {
 
   setSearchOpen: (open: boolean) => void;
   setFilters: (patch: Partial<Filters>) => void;
+  setTheme: (theme: ThemeId) => void;
   focusPersona: (id: string) => void;
 
   setViewport: (v: { x: number; y: number; zoom: number }) => void;
@@ -276,6 +280,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => {
   loaded: false,
   searchOpen: false,
   filters: { tag: null, livingOnly: false, withMediaOnly: false },
+  theme: loadTheme(),
   fitViewSignal: 0,
   focusPersonaSignal: 0,
   focusPersonaId: null,
@@ -848,6 +853,10 @@ export const useTreeStore = create<State & Actions>()((set, get) => {
 
   setSearchOpen: (open) => set({ searchOpen: open }),
   setFilters: (patch) => set((s) => ({ filters: { ...s.filters, ...patch } })),
+  setTheme: (theme) => {
+    applyTheme(theme);
+    set({ theme });
+  },
   focusPersona: (id) =>
     set((s) => ({
       focusPersonaId: id,

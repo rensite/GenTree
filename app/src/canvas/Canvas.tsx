@@ -212,9 +212,9 @@ function CanvasInner() {
         proOptions={{ hideAttribution: true }}
         fitView={false}
       >
-        <Background gap={24} color="#e5e2dc" />
+        <Background gap={24} color="var(--canvas-dot)" />
         <Controls />
-        <MiniMap pannable zoomable maskColor="rgba(250,247,242,0.6)" />
+        <MiniMap pannable zoomable maskColor="var(--minimap-mask)" />
       </ReactFlow>
 
       {draft && (

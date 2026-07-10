@@ -169,7 +169,7 @@ function MediaTile({
           className={`absolute top-1 left-1 text-[11px] leading-none rounded-full w-6 h-6 flex items-center justify-center transition ${
             isAvatar
               ? 'bg-accent text-white opacity-100'
-              : 'bg-white/90 text-ink opacity-0 group-hover:opacity-100 hover:bg-accent hover:text-white'
+              : 'bg-panel/90 text-ink opacity-0 group-hover:opacity-100 hover:bg-accent hover:text-white'
           }`}
           aria-label={isAvatar ? 'Снять как аватар' : 'Сделать аватаром'}
         >
@@ -183,7 +183,7 @@ function MediaTile({
       )}
       <button
         onClick={(e) => { e.stopPropagation(); onRemove(); }}
-        className="absolute top-1 right-1 bg-white/90 text-danger w-5 h-5 rounded-full text-xs leading-none opacity-0 group-hover:opacity-100 transition"
+        className="absolute top-1 right-1 bg-panel/90 text-danger w-5 h-5 rounded-full text-xs leading-none opacity-0 group-hover:opacity-100 transition"
         aria-label="Удалить"
       >
         ×

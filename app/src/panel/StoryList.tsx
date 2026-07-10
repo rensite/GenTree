@@ -182,7 +182,7 @@ function StoryCard({
             onChange={(e) => onChange({ body: e.target.value })}
             rows={6}
             placeholder="Рассказ в markdown. Упомяните @Имя для связи."
-            className="w-full text-sm border border-line rounded-lg p-2 bg-white focus:outline-none focus:border-accent font-mono"
+            className="w-full text-sm border border-line rounded-lg p-2 bg-panel focus:outline-none focus:border-accent font-mono"
           />
           <div
             className="text-sm prose-content border-t border-line pt-2"

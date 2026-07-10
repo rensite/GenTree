@@ -24,7 +24,7 @@ export function MediaLightbox({ asset, onClose }: Props) {
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-card max-w-[90vw] max-h-[90vh] overflow-hidden flex flex-col"
+        className="bg-panel rounded-card max-w-[90vw] max-h-[90vh] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex justify-between items-center px-4 py-2 border-b border-line">
@@ -53,7 +53,7 @@ export function MediaLightbox({ asset, onClose }: Props) {
               <iframe
                 src={url}
                 title={asset.fileName}
-                className="w-[80vw] h-[75vh] bg-white border border-line rounded"
+                className="w-[80vw] h-[75vh] bg-panel border border-line rounded"
               />
               <a href={url} download={asset.fileName} className="text-accent text-xs underline">
                 Скачать {asset.fileName}

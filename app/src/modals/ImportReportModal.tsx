@@ -20,7 +20,7 @@ export function ImportReportModal({ report, onConfirm, onCancel }: Props) {
       onClick={onCancel}
     >
       <div
-        className="bg-white rounded-card w-[420px] p-5 shadow-soft"
+        className="bg-panel rounded-card w-[420px] p-5 shadow-soft"
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="text-base font-semibold mb-3">Импорт GEDCOM</h3>

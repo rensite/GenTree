@@ -39,7 +39,7 @@ export function PersonPanel() {
 
   if (!persona || !local) {
     return (
-      <aside className="absolute top-0 right-0 bottom-0 w-[380px] bg-white border-l border-line shadow-panel z-[9] translate-x-full transition-transform" />
+      <aside className="absolute top-0 right-0 bottom-0 w-[380px] bg-panel border-l border-line shadow-panel z-[9] translate-x-full transition-transform" />
     );
   }
 
@@ -49,7 +49,7 @@ export function PersonPanel() {
   };
 
   return (
-    <aside className="absolute top-0 right-0 bottom-0 w-[380px] bg-white border-l border-line shadow-panel z-[9] flex flex-col">
+    <aside className="absolute top-0 right-0 bottom-0 w-[380px] bg-panel border-l border-line shadow-panel z-[9] flex flex-col">
       <header className="p-5 pb-3 border-b border-line flex justify-between items-start gap-2.5">
         <div>
           <div className="text-lg font-semibold leading-tight">
@@ -93,8 +93,6 @@ export function PersonPanel() {
         {tab === 'timeline' && <Timeline personaId={local.id} />}
       </div>
 
-      <style>{`.field-input{width:100%;padding:8px 10px;border:1px solid #e5e2dc;border-radius:8px;font:inherit;font-size:14px;background:#fafafa;}
-      .field-input:focus{outline:none;border-color:#2b6cb0;background:#fff;}`}</style>
     </aside>
   );
 }

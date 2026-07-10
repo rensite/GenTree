@@ -124,7 +124,7 @@ export function Timeline({ personaId }: { personaId: string }) {
     <ol className="relative border-l border-line ml-2 pl-4 space-y-3">
       {events.map((e) => (
         <li key={e.key} className="relative">
-          <span className="absolute -left-[26px] top-0 bg-white border border-line rounded-full w-5 h-5 flex items-center justify-center text-[10px]">
+          <span className="absolute -left-[26px] top-0 bg-panel border border-line rounded-full w-5 h-5 flex items-center justify-center text-[10px]">
             {KIND_ICON[e.kind]}
           </span>
           <div className="text-[11px] text-muted">

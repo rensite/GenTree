@@ -1,19 +1,24 @@
 /** @type {import('tailwindcss').Config} */
+
+// All color tokens resolve to the CSS variables defined in src/index.css, so
+// the `data-theme` attribute on <html> switches the whole palette (see src/theme.ts).
+const v = (name) => `rgb(var(${name}) / <alpha-value>)`;
+
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        bg: '#faf7f2',
-        panel: '#ffffff',
-        ink: '#1f2330',
-        muted: '#6b7280',
-        line: '#e5e2dc',
-        accent: { DEFAULT: '#2b6cb0', soft: '#e8f0fa' },
-        marriage: '#c0504d',
-        danger: '#b91c1c',
-        tagBg: '#f3eee5',
-        tagInk: '#6b5b3a',
+        bg: v('--c-bg'),
+        panel: v('--c-panel'),
+        ink: v('--c-ink'),
+        muted: v('--c-muted'),
+        line: v('--c-line'),
+        accent: { DEFAULT: v('--c-accent'), soft: v('--c-accent-soft') },
+        marriage: v('--c-marriage'),
+        danger: v('--c-danger'),
+        tagBg: v('--c-tag-bg'),
+        tagInk: v('--c-tag-ink'),
       },
       borderRadius: { card: '12px', node: '14px' },
       boxShadow: {

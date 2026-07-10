@@ -24,7 +24,7 @@ function PersonNodeImpl({ data, selected }: NodeProps<PersonRfNode>) {
 
   return (
     <div
-      className={`bg-white border rounded-node w-[220px] shadow-soft transition overflow-hidden ${
+      className={`bg-panel border rounded-node w-[220px] shadow-soft transition overflow-hidden ${
         selected ? 'border-accent ring-2 ring-accent-soft' : 'border-line'
       }`}
     >
@@ -43,7 +43,7 @@ function PersonNodeImpl({ data, selected }: NodeProps<PersonRfNode>) {
         ) : (
           <div
             className="w-12 h-12 rounded-full flex items-center justify-center text-[17px] font-bold text-ink shrink-0"
-            style={{ background: 'linear-gradient(135deg,#dbeafe,#fde68a)' }}
+            style={{ background: 'linear-gradient(135deg,var(--avatar-a),var(--avatar-b))' }}
           >
             {initials(p.firstName, p.lastName)}
           </div>

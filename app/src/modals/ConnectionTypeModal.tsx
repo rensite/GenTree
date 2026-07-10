@@ -18,35 +18,35 @@ const CHOICES: Choice[] = [
     type: 'parent-child',
     title: 'Родитель → ребёнок',
     desc: 'Биологическая родительская связь',
-    color: '#5a5e6b',
+    color: 'var(--edge-parent)',
     extra: { parentRole: 'biological' },
   },
   {
     type: 'parent-child',
     title: 'Приёмный родитель',
     desc: 'Усыновление / приёмная семья',
-    color: '#5a5e6b',
+    color: 'var(--edge-parent)',
     extra: { parentRole: 'adoptive' },
   },
   {
     type: 'partner',
     title: 'Брак',
     desc: 'Зарегистрированный союз',
-    color: '#c0504d',
+    color: 'rgb(var(--c-marriage))',
     extra: { unionType: 'marriage' },
   },
   {
     type: 'partner',
     title: 'Партнёрство',
     desc: 'Гражданский брак, партнёры',
-    color: '#c0504d',
+    color: 'rgb(var(--c-marriage))',
     extra: { unionType: 'partnership' },
   },
   {
     type: 'custom',
     title: 'Кастомная',
     desc: 'Крёстный, опекун, наставник…',
-    color: '#2b6cb0',
+    color: 'rgb(var(--c-accent))',
     extra: { customLabel: 'связь' },
   },
 ];
@@ -64,7 +64,7 @@ export function ConnectionTypeModal({ draft: _draft, onCancel, onPick }: Props) 
       onClick={onCancel}
     >
       <div
-        className="bg-white rounded-card w-[360px] p-5 shadow-soft"
+        className="bg-panel rounded-card w-[360px] p-5 shadow-soft"
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="m-0 mb-3.5 text-base font-semibold">Тип связи</h3>

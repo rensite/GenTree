@@ -2,21 +2,93 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Theme tokens. Tailwind colors (tailwind.config.js) read the `--c-*` RGB
+ * triplets, so `bg-accent/30` etc. keep working with alpha. The remaining
+ * variables are consumed directly by components (canvas dots, edge strokes,
+ * avatar placeholder gradient, minimap mask).
+ */
+:root {
+  --c-bg: 250 247 242;
+  --c-panel: 255 255 255;
+  --c-ink: 31 35 48;
+  --c-muted: 107 114 128;
+  --c-line: 229 226 220;
+  --c-accent: 43 108 176;
+  --c-accent-soft: 232 240 250;
+  --c-marriage: 192 80 77;
+  --c-danger: 185 28 28;
+  --c-tag-bg: 243 238 229;
+  --c-tag-ink: 107 91 58;
+
+  --canvas-dot: #e5e2dc;
+  --edge-parent: #5a5e6b;
+  --edge-sibling: #cbd5e1;
+  --handle: #cbd5e1;
+  --avatar-a: #dbeafe;
+  --avatar-b: #fde68a;
+  --minimap-mask: rgba(250, 247, 242, 0.6);
+}
+
+/* Мусульманское оформление: изумруд, золото, слоновая кость, орнамент. */
+:root[data-theme='islamic'] {
+  --c-bg: 246 243 234;
+  --c-panel: 255 253 246;
+  --c-ink: 28 40 33;
+  --c-muted: 111 122 106;
+  --c-line: 221 214 191;
+  --c-accent: 13 122 78;
+  --c-accent-soft: 228 242 233;
+  --c-marriage: 176 132 32;
+  --c-danger: 185 28 28;
+  --c-tag-bg: 236 230 210;
+  --c-tag-ink: 107 91 58;
+
+  --canvas-dot: #d8d1b6;
+  --edge-parent: #4d5f52;
+  --edge-sibling: #ccd6cb;
+  --handle: #b9c9bd;
+  --avatar-a: #d7e8dc;
+  --avatar-b: #f0e3b8;
+  --minimap-mask: rgba(246, 243, 234, 0.6);
+}
+
 html, body, #root { height: 100%; margin: 0; }
 body {
-  background: #faf7f2;
-  color: #1f2330;
+  background: rgb(var(--c-bg));
+  color: rgb(var(--c-ink));
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, system-ui, sans-serif;
   overflow: hidden;
+}
+
+/* Subtle eight-pointed-star tile behind the canvas in the islamic theme. */
+:root[data-theme='islamic'] body {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='96' height='96'><g fill='none' stroke='%230d7a4e' stroke-opacity='0.06'><rect x='30' y='30' width='36' height='36'/><rect x='30' y='30' width='36' height='36' transform='rotate(45 48 48)'/><circle cx='48' cy='48' r='5'/></g></svg>");
 }
 
 .react-flow__handle {
   width: 9px;
   height: 9px;
-  background: #cbd5e1;
-  border: 2px solid #fff;
+  background: var(--handle);
+  border: 2px solid rgb(var(--c-panel));
 }
-.react-flow__handle:hover { background: #2b6cb0; }
+.react-flow__handle:hover { background: rgb(var(--c-accent)); }
+
+/* Shared form-field style used by the person/edge side panels. */
+.field-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid rgb(var(--c-line));
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  background: rgb(var(--c-bg));
+}
+.field-input:focus {
+  outline: none;
+  border-color: rgb(var(--c-accent));
+  background: rgb(var(--c-panel));
+}
 
 /* lightweight prose styling for rendered markdown */
 .prose-content p { margin: 0 0 .5em; }
@@ -27,7 +99,7 @@ body {
 .prose-content h3 { font-size: .95rem; }
 .prose-content strong { font-weight: 600; }
 .prose-content em { font-style: italic; }
-.prose-content a { color: #2b6cb0; text-decoration: underline; cursor: pointer; }
-.prose-content code { background: #f3eee5; padding: 1px 4px; border-radius: 3px; font-size: .85em; }
+.prose-content a { color: rgb(var(--c-accent)); text-decoration: underline; cursor: pointer; }
+.prose-content code { background: rgb(var(--c-tag-bg)); padding: 1px 4px; border-radius: 3px; font-size: .85em; }
 .prose-content ul, .prose-content ol { margin: 0 0 .5em 1.2em; }
-.prose-content blockquote { border-left: 3px solid #e5e2dc; padding-left: .6em; color: #6b7280; }
+.prose-content blockquote { border-left: 3px solid rgb(var(--c-line)); padding-left: .6em; color: rgb(var(--c-muted)); }

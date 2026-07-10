@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useTreeStore } from './store/treeStore';
 import { ImportReportModal } from './modals/ImportReportModal';
 import { confirmDialog, toast } from './ui/dialog';
+import { THEMES } from './theme';
 import type { Tree } from './types';
 // `ImportReport` is only used for typing local state — `import type` keeps the
 // mapper module out of the initial bundle (it's loaded on demand below).
@@ -23,6 +24,8 @@ export function Toolbar() {
   const setSearchOpen = useTreeStore((s) => s.setSearchOpen);
   const filters = useTreeStore((s) => s.filters);
   const setFilters = useTreeStore((s) => s.setFilters);
+  const theme = useTreeStore((s) => s.theme);
+  const setTheme = useTreeStore((s) => s.setTheme);
   const replaceTree = useTreeStore((s) => s.replaceTree);
   const runAutoLayoutAction = useTreeStore((s) => s.runAutoLayout);
   const undo = useTreeStore((s) => s.undo);
@@ -38,7 +41,7 @@ export function Toolbar() {
   );
 
   const importInputRef = useRef<HTMLInputElement>(null);
-  const [openMenu, setOpenMenu] = useState<'filters' | 'export' | 'trees' | null>(null);
+  const [openMenu, setOpenMenu] = useState<'filters' | 'export' | 'trees' | 'theme' | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [pendingImport, setPendingImport] = useState<{ tree: Tree; report: ImportReport } | null>(
@@ -157,7 +160,7 @@ export function Toolbar() {
           🌳 {tree?.name ?? 'Древо'}{treeList.length > 1 && ` · ${treeList.length}`} ▾
         </Btn>
         {openMenu === 'trees' && (
-          <div className="absolute left-0 mt-1 w-80 bg-white border border-line rounded-card shadow-soft p-1 z-20 text-sm max-h-[60vh] overflow-y-auto">
+          <div className="absolute left-0 mt-1 w-80 bg-panel border border-line rounded-card shadow-soft p-1 z-20 text-sm max-h-[60vh] overflow-y-auto">
             {treeList.length === 0 ? (
               <div className="text-muted text-xs px-3 py-2">Пусто</div>
             ) : (
@@ -268,7 +271,7 @@ export function Toolbar() {
       <button
         onClick={() => setSearchOpen(true)}
         title="Поиск (⌘K)"
-        className="bg-panel border border-line rounded-card px-3 py-2 text-[13px] shadow-soft hover:bg-white flex items-center gap-1.5"
+        className="bg-panel border border-line rounded-card px-3 py-2 text-[13px] shadow-soft hover:bg-panel flex items-center gap-1.5"
       >
         🔍 <span className="text-muted text-[11px]">⌘K</span>
       </button>
@@ -293,7 +296,7 @@ export function Toolbar() {
           Фильтры{activeFilters > 0 && ` · ${activeFilters}`}
         </Btn>
         {openMenu === 'filters' && (
-          <div className="absolute right-0 mt-1 w-64 bg-white border border-line rounded-card shadow-soft p-3 z-20 text-sm space-y-2">
+          <div className="absolute right-0 mt-1 w-64 bg-panel border border-line rounded-card shadow-soft p-3 z-20 text-sm space-y-2">
             <label className="block">
               <span className="block text-[11px] text-muted uppercase mb-1">Тег</span>
               <select
@@ -342,7 +345,7 @@ export function Toolbar() {
           Экспорт ▾
         </Btn>
         {openMenu === 'export' && (
-          <div className="absolute right-0 mt-1 w-56 bg-white border border-line rounded-card shadow-soft p-1 z-20 text-sm">
+          <div className="absolute right-0 mt-1 w-56 bg-panel border border-line rounded-card shadow-soft p-1 z-20 text-sm">
             <button
               onClick={onExportGentree}
               className="block w-full text-left px-3 py-1.5 hover:bg-bg rounded"
@@ -360,6 +363,35 @@ export function Toolbar() {
       </div>
 
       <Btn onClick={() => importInputRef.current?.click()}>Импорт</Btn>
+
+      <div className="relative">
+        <Btn
+          onClick={() => setOpenMenu(openMenu === 'theme' ? null : 'theme')}
+          title="Тема оформления"
+        >
+          🎨 ▾
+        </Btn>
+        {openMenu === 'theme' && (
+          <div className="absolute right-0 mt-1 w-64 bg-panel border border-line rounded-card shadow-soft p-1 z-20 text-sm">
+            {THEMES.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => {
+                  setTheme(t.id);
+                  setOpenMenu(null);
+                }}
+                className={`block w-full text-left px-3 py-1.5 hover:bg-bg rounded ${
+                  theme === t.id ? 'font-semibold text-accent' : ''
+                }`}
+              >
+                {theme === t.id ? '✓ ' : ''}
+                {t.label}
+                <span className="block text-[11px] text-muted font-normal">{t.hint}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <input
         ref={importInputRef}
         type="file"
@@ -400,7 +432,7 @@ function Btn({
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className={`bg-panel border border-line rounded-card px-3 py-2 text-[13px] shadow-soft hover:bg-white active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed ${
+      className={`bg-panel border border-line rounded-card px-3 py-2 text-[13px] shadow-soft hover:bg-panel active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed ${
         danger ? 'text-danger' : 'text-ink'
       }`}
     >

@@ -62,7 +62,7 @@ export function SearchPalette() {
       onClick={() => close(false)}
     >
       <div
-        className="bg-white rounded-card w-[480px] max-w-[90vw] shadow-soft overflow-hidden"
+        className="bg-panel rounded-card w-[480px] max-w-[90vw] shadow-soft overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <input

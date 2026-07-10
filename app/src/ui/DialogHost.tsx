@@ -32,7 +32,7 @@ export function DialogHost() {
             role="alertdialog"
             aria-modal="true"
             aria-label={confirm.title ?? 'Подтверждение'}
-            className="bg-white rounded-card shadow-panel border border-line w-[min(92vw,400px)] p-5"
+            className="bg-panel rounded-card shadow-panel border border-line w-[min(92vw,400px)] p-5"
             onClick={(e) => e.stopPropagation()}
           >
             {confirm.title && (
@@ -72,7 +72,7 @@ export function DialogHost() {
                   ? 'bg-danger/10 border-danger/30 text-danger'
                   : t.tone === 'success'
                     ? 'bg-accent-soft border-accent/30 text-accent'
-                    : 'bg-white border-line text-ink'
+                    : 'bg-panel border-line text-ink'
               }`}
             >
               {t.message}
