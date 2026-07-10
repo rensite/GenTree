@@ -18,14 +18,11 @@ import {
 import '@xyflow/react/dist/style.css';
 
 import { PersonNode } from './PersonNode';
-import { bloodlineOf, type Bloodline } from './bloodline';
 import { mediaCountsFor } from './mediaCounts';
 import { RelationshipEdge } from './RelationshipEdge';
 import { SearchPalette } from './SearchPalette';
 import { ConnectionTypeModal, type ConnectionDraft } from '../modals/ConnectionTypeModal';
-import { renderPosterPng } from '../export/poster';
 import { useTreeStore } from '../store/treeStore';
-import { toast } from '../ui/dialog';
 import type { Persona, Relationship, RelationshipType } from '../types';
 
 const nodeTypes = { person: PersonNode };
@@ -37,14 +34,11 @@ const edgeTypes = { rel: RelationshipEdge };
 // reference stable — meaning a mutation to one persona re-renders only that
 // node, not every node on the canvas. Keyed by object identity and weakly held,
 // so removed personas are garbage-collected automatically.
-const nodeCache = new WeakMap<Persona, { hidden: boolean; dimmed: boolean; node: Node }>();
+const nodeCache = new WeakMap<Persona, { hidden: boolean; node: Node }>();
 
 function CanvasInner() {
   const tree = useTreeStore((s) => s.tree);
   const filters = useTreeStore((s) => s.filters);
-  const bloodlineMode = useTreeStore((s) => s.bloodlineMode);
-  const selectedPersonaId = useTreeStore((s) => s.selectedPersonaId);
-  const exportPngSignal = useTreeStore((s) => s.exportPngSignal);
   const fitViewSignal = useTreeStore((s) => s.fitViewSignal);
   const focusPersonaSignal = useTreeStore((s) => s.focusPersonaSignal);
   const focusPersonaId = useTreeStore((s) => s.focusPersonaId);
@@ -80,26 +74,6 @@ function CanvasInner() {
     // Wait one frame for nodes to be measured, then fit them all.
     requestAnimationFrame(() => fitView({ duration: 0, padding: 0.2 }));
   }, [fitView]);
-
-  const { getNodes } = useReactFlow();
-  useEffect(() => {
-    if (exportPngSignal === 0) return;
-    const treeName = useTreeStore.getState().tree?.name || 'tree';
-    void renderPosterPng(getNodes())
-      .then((blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${treeName}.png`;
-        a.click();
-        URL.revokeObjectURL(url);
-        toast('PNG-постер сохранён');
-      })
-      .catch((err: unknown) => {
-        toast(`Не удалось экспортировать PNG: ${(err as Error).message}`, 'error');
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exportPngSignal]);
   const movePersona = useTreeStore((s) => s.movePersona);
   const deletePersona = useTreeStore((s) => s.deletePersona);
   const addRelationship = useTreeStore((s) => s.addRelationship);
@@ -119,24 +93,15 @@ function CanvasInner() {
     return true;
   };
 
-  // Bloodline mode: with a persona selected, everyone outside their direct
-  // ancestor/descendant chain is dimmed so the blood relatives pop out.
-  const bloodline: Bloodline | null = useMemo(() => {
-    if (!bloodlineMode || !selectedPersonaId || !tree?.personas[selectedPersonaId]) return null;
-    return bloodlineOf(selectedPersonaId, tree.relationships);
-  }, [bloodlineMode, selectedPersonaId, tree]);
-
   const nodes: Node[] = useMemo(() => {
     if (!tree) return [];
     const media = tree.media;
     return Object.values(tree.personas).map<Node>((p: Persona) => {
       const hidden = !matchesFilters(p);
-      const dimmed = bloodline ? !bloodline.personaIds.has(p.id) : false;
       const cached = nodeCache.get(p);
       // Reuse the cached node when this exact persona object and its filtered
-      // visibility / bloodline dimming are unchanged; rebuild (and re-cache)
-      // otherwise.
-      if (cached && cached.hidden === hidden && cached.dimmed === dimmed) return cached.node;
+      // visibility are unchanged; rebuild (and re-cache) otherwise.
+      if (cached && cached.hidden === hidden) return cached.node;
       const node: Node = {
         id: p.id,
         type: 'person',
@@ -145,15 +110,14 @@ function CanvasInner() {
           persona: p,
           mediaCounts: mediaCountsFor(p.mediaIds, media),
           storyCount: p.storyIds.length,
-          dimmed,
         },
         hidden,
       };
-      nodeCache.set(p, { hidden, dimmed, node });
+      nodeCache.set(p, { hidden, node });
       return node;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tree, filters, bloodline]);
+  }, [tree, filters]);
 
   const edges: Edge[] = useMemo(() => {
     if (!tree) return [];
@@ -169,13 +133,10 @@ function CanvasInner() {
         target: r.toPersonaId,
         sourceHandle,
         targetHandle,
-        data: {
-          relationship: r,
-          dimmed: bloodline ? !bloodline.relationshipIds.has(r.id) : false,
-        },
+        data: { relationship: r },
       };
     });
-  }, [tree, bloodline]);
+  }, [tree]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {

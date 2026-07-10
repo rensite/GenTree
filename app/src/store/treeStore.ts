@@ -41,11 +41,7 @@ type State = {
   loaded: boolean;
   searchOpen: boolean;
   filters: Filters;
-  /** When true and a persona is selected, the canvas dims everyone outside its bloodline. */
-  bloodlineMode: boolean;
   fitViewSignal: number;
-  /** Bumped to ask the canvas to render and download a PNG poster. */
-  exportPngSignal: number;
   focusPersonaSignal: number;
   focusPersonaId: string | null;
   /** Past tree snapshots, oldest first. Bounded by HISTORY_LIMIT. */
@@ -129,8 +125,6 @@ type Actions = {
 
   setSearchOpen: (open: boolean) => void;
   setFilters: (patch: Partial<Filters>) => void;
-  setBloodlineMode: (on: boolean) => void;
-  requestExportPng: () => void;
   focusPersona: (id: string) => void;
 
   setViewport: (v: { x: number; y: number; zoom: number }) => void;
@@ -282,9 +276,7 @@ export const useTreeStore = create<State & Actions>()((set, get) => {
   loaded: false,
   searchOpen: false,
   filters: { tag: null, livingOnly: false, withMediaOnly: false },
-  bloodlineMode: false,
   fitViewSignal: 0,
-  exportPngSignal: 0,
   focusPersonaSignal: 0,
   focusPersonaId: null,
   past: [],
@@ -856,8 +848,6 @@ export const useTreeStore = create<State & Actions>()((set, get) => {
 
   setSearchOpen: (open) => set({ searchOpen: open }),
   setFilters: (patch) => set((s) => ({ filters: { ...s.filters, ...patch } })),
-  setBloodlineMode: (on) => set({ bloodlineMode: on }),
-  requestExportPng: () => set((s) => ({ exportPngSignal: s.exportPngSignal + 1 })),
   focusPersona: (id) =>
     set((s) => ({
       focusPersonaId: id,

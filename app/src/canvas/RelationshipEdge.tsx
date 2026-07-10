@@ -9,14 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTreeStore } from '../store/treeStore';
 import type { Relationship } from '../types';
 
-export type RelationshipRfEdge = Edge<
-  {
-    relationship: Relationship;
-    /** True when bloodline mode is on and this edge is outside the bloodline. */
-    dimmed?: boolean;
-  },
-  'rel'
->;
+export type RelationshipRfEdge = Edge<{ relationship: Relationship }, 'rel'>;
 
 export function RelationshipEdge(props: EdgeProps<RelationshipRfEdge>) {
   const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, id, selected } =
@@ -74,9 +67,6 @@ export function RelationshipEdge(props: EdgeProps<RelationshipRfEdge>) {
     style.strokeWidth = (style.strokeWidth as number) + 1;
   }
 
-  const dimmed = data?.dimmed === true;
-  if (dimmed) style.opacity = 0.15;
-
   const label = r?.customLabel ?? autoLabel;
 
   return (
@@ -89,7 +79,6 @@ export function RelationshipEdge(props: EdgeProps<RelationshipRfEdge>) {
               position: 'absolute',
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
               pointerEvents: 'all',
-              opacity: dimmed ? 0.15 : undefined,
             }}
             className="nodrag nopan"
             onDoubleClick={(e) => {

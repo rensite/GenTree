@@ -7,18 +7,12 @@ import type { Persona } from '../types';
 import type { MediaCounts } from './mediaCounts';
 
 export type PersonRfNode = Node<
-  {
-    persona: Persona;
-    mediaCounts: MediaCounts;
-    storyCount: number;
-    /** True when bloodline mode is on and this persona is outside the bloodline. */
-    dimmed: boolean;
-  },
+  { persona: Persona; mediaCounts: MediaCounts; storyCount: number },
   'person'
 >;
 
 function PersonNodeImpl({ data, selected }: NodeProps<PersonRfNode>) {
-  const { persona: p, mediaCounts, storyCount, dimmed } = data;
+  const { persona: p, mediaCounts, storyCount } = data;
   const place = p.birthPlace ?? '';
   const tags = p.tags ?? [];
   const avatarAsset = useTreeStore((s) =>
@@ -32,7 +26,7 @@ function PersonNodeImpl({ data, selected }: NodeProps<PersonRfNode>) {
     <div
       className={`bg-white border rounded-node w-[220px] shadow-soft transition overflow-hidden ${
         selected ? 'border-accent ring-2 ring-accent-soft' : 'border-line'
-      } ${dimmed ? 'opacity-25 saturate-50' : ''}`}
+      }`}
     >
       <Handle type="target" position={Position.Top} id="top" />
       <Handle type="source" position={Position.Bottom} id="bottom" />
